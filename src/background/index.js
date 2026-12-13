@@ -206,66 +206,76 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     request.action === 'START_SCRAPE' ||
     request.action === 'CLEAR_AND_SCRAPE'
   ) {
+    const isClearAndScrape = request.action === 'CLEAR_AND_SCRAPE'
     safeSendRuntimeMessage({ action: 'SET_CONNECTING' })
 
-    // 1. Proactive Background Fetch (using cached credentials)
-    chrome.storage.local.get(['yt_credentials'], (result) => {
-      const creds = result.yt_credentials
-      if (creds && creds.apiKey && creds.context) {
-        const accountMeta = {
-          sessionIndex: creds.sessionIndex,
-          delegatedSessionId: creds.delegatedSessionId,
-          visitorData: creds.visitorData,
-        }
-        // Use the CACHED context which is known to be "clean" (from Home/Browse)
-        fetchChannelsFromFeed(
-          creds.apiKey,
-          creds.context,
-          creds.clientVersion,
-          creds.sapisid,
-          accountMeta
-        )
-          .then((channels) => {
-            if (Object.keys(channels).length > 0) {
-              // Get login status from cached info (rough estimate)
-              safeSendRuntimeMessage({
-                action: 'CHANNELS_UPDATED',
-                channels: channels,
-                isLoggedIn: true, // We have creds, so likely logged in
-                source: 'internal_cache',
-              })
-            }
-          })
-          .catch((e) => {
-            console.error('TubeZenify: Background fetch failed', e)
-            safeSendRuntimeMessage({
-              action: 'CONNECTION_ERROR',
-              error: e.message || 'Background fetch failed',
-              isLoginRequired: false,
+    const runCachedFetch = () => {
+      chrome.storage.local.get(['yt_credentials'], (result) => {
+        const creds = result.yt_credentials
+        if (creds && creds.apiKey && creds.context && creds.gaiaId) {
+          const accountMeta = {
+            sessionIndex: creds.sessionIndex,
+            delegatedSessionId: creds.delegatedSessionId,
+            visitorData: creds.visitorData,
+          }
+          // Use the CACHED context which is known to be "clean" (from Home/Browse)
+          fetchChannelsFromFeed(
+            creds.apiKey,
+            creds.context,
+            creds.clientVersion,
+            creds.sapisid,
+            accountMeta
+          )
+            .then((channels) => {
+              if (Object.keys(channels).length > 0) {
+                safeSendRuntimeMessage({
+                  action: 'CHANNELS_UPDATED',
+                  channels: channels,
+                  isLoggedIn: true,
+                  gaiaId: creds.gaiaId,
+                  source: 'internal_cache',
+                })
+              }
             })
-          })
-
-        fetchPlaylistsFromFeed(
-          creds.apiKey,
-          creds.context,
-          creds.clientVersion,
-          creds.sapisid,
-          accountMeta
-        )
-          .then((playlists) => {
-            if (Object.keys(playlists).length > 0) {
+            .catch((e) => {
+              console.error('TubeZenify: Background fetch failed', e)
               safeSendRuntimeMessage({
-                action: 'PLAYLISTS_UPDATED',
-                playlists,
-                source: 'internal_cache',
+                action: 'CONNECTION_ERROR',
+                error: e.message || 'Background fetch failed',
+                isLoginRequired: false,
               })
-            }
-          })
-          .catch((e) => {
-            console.warn('TubeZenify: Background playlist fetch failed', e)
-          })
-      }
-    })
+            })
+
+          fetchPlaylistsFromFeed(
+            creds.apiKey,
+            creds.context,
+            creds.clientVersion,
+            creds.sapisid,
+            accountMeta
+          )
+            .then((playlists) => {
+              if (Object.keys(playlists).length > 0) {
+                safeSendRuntimeMessage({
+                  action: 'PLAYLISTS_UPDATED',
+                  playlists,
+                  gaiaId: creds.gaiaId,
+                  source: 'internal_cache',
+                })
+              }
+            })
+            .catch((e) => {
+              console.warn('TubeZenify: Background playlist fetch failed', e)
+            })
+        }
+      })
+    }
+
+    if (isClearAndScrape) {
+      chrome.storage.local.remove('yt_credentials')
+    } else {
+      // 1. Proactive Background Fetch (using cached credentials bound to a GAIA ID)
+      runCachedFetch()
+    }
 
     // 2. Tab-based Scrape/Fetch (prefer active/non-watch tab; never force-reload user tabs)
     chrome.tabs.query({ url: '*://*.youtube.com/*' }, (tabs) => {

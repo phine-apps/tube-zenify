@@ -5,11 +5,34 @@ import { fetchPlaylistsPipeline } from '../background/library.js'
 // Helper to extract channel data from the DOM (fallback for visible items)
 export function scrapeChannels() {
   const channels = {}
-  const items = document.querySelectorAll(
-    'ytd-guide-entry-renderer, ytd-channel-renderer, ytd-grid-channel-renderer'
+  const pathname = window.location?.pathname || '/'
+  const isChannelsFeedPage = pathname.startsWith('/feed/channels')
+  const hasSubscriptionsSection = Boolean(
+    document.querySelector('ytd-guide-subscriptions-section-renderer')
   )
 
+  const guideSelector = hasSubscriptionsSection
+    ? 'ytd-guide-subscriptions-section-renderer ytd-guide-entry-renderer'
+    : 'ytd-guide-renderer ytd-guide-entry-renderer, ytd-guide-section-renderer ytd-guide-entry-renderer'
+
+  // Only scrape ytd-channel-renderer / ytd-grid-channel-renderer on /feed/channels.
+  // On /watch, /results, or channel pages, those renderers represent unsubscribed
+  // channels (or stale hidden SPA pages retained by ytd-page-manager).
+  const selector = isChannelsFeedPage
+    ? `${guideSelector}, ytd-channel-renderer, ytd-grid-channel-renderer`
+    : guideSelector
+
+  const items = document.querySelectorAll(selector)
+
   items.forEach((item) => {
+    if (
+      item.closest(
+        'ytd-browse[hidden], ytd-search[hidden], ytd-watch-flexy[hidden]'
+      )
+    ) {
+      return
+    }
+
     const anchor = item.querySelector('a') || item.querySelector('#main-link')
     const titleSpan =
       item.querySelector('.title') ||
@@ -22,8 +45,13 @@ export function scrapeChannels() {
     if (!href || !/^\/(channel\/|c\/|user\/|@)/.test(href)) return
     if (href.includes('/feed/') || href.includes('/playlist')) return
 
-    let id = href.startsWith('/') ? href.substring(1) : href
-    if (id.startsWith('channel/')) id = id.split('/')[1]
+    const cleanPath = href.split(/[?#]/)[0]
+    let id = cleanPath.startsWith('/') ? cleanPath.substring(1) : cleanPath
+    if (id.startsWith('channel/')) {
+      id = id.split('/')[1] || ''
+    } else if (id.startsWith('@')) {
+      id = id.split('/')[0]
+    }
 
     // Strict filter: User channels typically start with UC
     // System channels (Music, Sports, Gaming) also start with UC but usually come from

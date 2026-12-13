@@ -98,7 +98,8 @@ export const ZenProvider = ({ children }) => {
     setChannelStructure,
     channelStructure,
     activeTab === 'channels' ? selectedFolderId : null,
-    'channel'
+    'channel',
+    { isLoaded, isMigrating }
   )
 
   const playlistActions = useFolderStructure(
@@ -106,7 +107,8 @@ export const ZenProvider = ({ children }) => {
     setPlaylistStructure,
     playlistStructure,
     activeTab === 'playlists' ? selectedFolderId : null,
-    'playlist'
+    'playlist',
+    { isLoaded, isMigrating }
   )
 
   const activeStructure =

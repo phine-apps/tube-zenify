@@ -446,8 +446,10 @@ export const useFolderStructure = (
   setFolderStructure,
   folderStructure,
   selectedFolderId,
-  itemType = 'channel'
+  itemType = 'channel',
+  options = {}
 ) => {
+  const { isLoaded = true, isMigrating = false } = options
   const createFolder = useCallback(
     (name) => {
       const trimmed = typeof name === 'string' ? name.trim() : ''
@@ -673,7 +675,7 @@ export const useFolderStructure = (
           typeof sibling !== 'string' &&
           sibling.type === 'folder' &&
           sibling.id !== folderId &&
-          sibling.name.toLowerCase() === newName.trim().toLowerCase()
+          sibling.name.toLowerCase() === trimmed.toLowerCase()
       )
 
       if (isDuplicate) {
@@ -690,7 +692,7 @@ export const useFolderStructure = (
             if (typeof node === 'string') return node
             if (node.type === 'folder') {
               if (node.id === folderId) {
-                return { ...node, name: newName.trim() }
+                return { ...node, name: trimmed }
               }
               return {
                 ...node,
@@ -766,6 +768,7 @@ export const useFolderStructure = (
 
   // Sync: Add newly discovered items to Uncategorized (computed atomically against latest prev)
   useEffect(() => {
+    if (!isLoaded || isMigrating) return
     const itemKeys = Object.keys(items || {})
     if (itemKeys.length === 0) return
 
@@ -801,7 +804,7 @@ export const useFolderStructure = (
         uncategorized: [...(prev.uncategorized || []), ...newItems],
       }
     })
-  }, [items, folderStructure, setFolderStructure, itemType])
+  }, [items, setFolderStructure, itemType, isLoaded, isMigrating])
 
   return {
     createFolder,

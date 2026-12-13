@@ -127,4 +127,12 @@ describe('Background Service Worker (src/background/index.js)', () => {
       onMessageHandler({ action: 'START_SCRAPE' }, {}, vi.fn())
     ).not.toThrow()
   })
+
+  it('clears cached yt_credentials instead of fetching from stale cache on CLEAR_AND_SCRAPE', () => {
+    chrome.storage.local.remove = vi.fn()
+    onMessageHandler({ action: 'CLEAR_AND_SCRAPE' }, {}, vi.fn())
+
+    expect(chrome.storage.local.remove).toHaveBeenCalledWith('yt_credentials')
+    expect(chrome.storage.local.get).not.toHaveBeenCalled()
+  })
 })

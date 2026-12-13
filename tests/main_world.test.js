@@ -64,6 +64,60 @@ describe('MAIN World Script (src/content/main-world.js)', () => {
     ])
   })
 
+  it('extracts channels only from guideSubscriptionsSectionRenderer when present', async () => {
+    const guide = document.createElement('ytd-guide-renderer')
+    guide.__data__ = {
+      items: [
+        {
+          guideSubscriptionsSectionRenderer: {
+            items: [
+              {
+                guideEntryRenderer: {
+                  channelId: 'UC_SUB_1',
+                  formattedTitle: { simpleText: 'Subscribed One' },
+                  thumbnail: {
+                    thumbnails: [{ url: 'https://yt3.ggpht.com/sub1.jpg' }],
+                  },
+                },
+              },
+            ],
+          },
+        },
+        {
+          guideSectionRenderer: {
+            items: [
+              {
+                guideEntryRenderer: {
+                  channelId: 'UC_EXPLORE_1',
+                  formattedTitle: { simpleText: 'Explore Music' },
+                  thumbnail: {
+                    thumbnails: [{ url: 'https://yt3.ggpht.com/explore.jpg' }],
+                  },
+                },
+              },
+            ],
+          },
+        },
+      ],
+    }
+    document.body.appendChild(guide)
+
+    const result = await requestMainWorld(
+      'TUBE_ZENIFY_REQUEST_GUIDE_DATA',
+      'TUBE_ZENIFY_RESPONSE_GUIDE_DATA'
+    )
+
+    expect(result).toEqual([
+      {
+        id: 'UC_SUB_1',
+        name: 'Subscribed One',
+        icon: 'https://yt3.ggpht.com/sub1.jpg',
+        isLive: false,
+        hasNewContent: false,
+      },
+    ])
+  })
+
   it('scans ytd-browse on /feed/playlists even when window.ytInitialData is absent and __data has cycles', async () => {
     window.history.replaceState({}, '', '/feed/playlists')
 
