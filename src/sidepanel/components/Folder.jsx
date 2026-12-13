@@ -241,11 +241,6 @@ const Folder = ({ folder }) => {
           style={{ transform: isOpen ? 'rotate(90deg)' : 'rotate(0deg)' }}
           onClick={toggleOpen}
           onDoubleClick={(e) => e.stopPropagation()}
-          draggable={true}
-          onDragStart={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-          }}
         >
           <ChevronRight size={16} />
         </div>

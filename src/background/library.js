@@ -121,15 +121,59 @@ export const normalizePlaylistId = (rawId) => {
   return id
 }
 
+function findSubscriptionSections(data) {
+  const sections = []
+  const visited = new WeakSet()
+
+  const scan = (node) => {
+    if (!node || typeof node !== 'object' || visited.has(node)) return
+    visited.add(node)
+
+    if (node.guideSubscriptionsSectionRenderer) {
+      sections.push(node.guideSubscriptionsSectionRenderer)
+      return
+    }
+
+    if (Array.isArray(node)) {
+      node.forEach(scan)
+      return
+    }
+
+    Object.values(node).forEach(scan)
+  }
+
+  scan(data)
+  return sections
+}
+
 /**
  * Helper to traverse and find channel items and continuation tokens
  * Moved from background/index.js for testing
  */
 export const findChannelsAndContinuation = (
   obj,
-  results = { channels: {}, continuation: null }
+  results = { channels: {}, continuation: null },
+  options = {},
+  visited = new WeakSet()
 ) => {
   if (!obj || typeof obj !== 'object') return results
+
+  if (options?.subscriptionsOnly) {
+    const sections = findSubscriptionSections(obj)
+    if (sections.length === 0) return results
+    sections.forEach((section) =>
+      findChannelsAndContinuation(
+        section,
+        results,
+        { ...options, subscriptionsOnly: false },
+        visited
+      )
+    )
+    return results
+  }
+
+  if (visited.has(obj)) return results
+  visited.add(obj)
 
   // 1. Look for Channels
   const item =
@@ -222,9 +266,11 @@ export const findChannelsAndContinuation = (
   // Recursive search
   Object.values(obj).forEach((val) => {
     if (Array.isArray(val)) {
-      val.forEach((v) => findChannelsAndContinuation(v, results))
+      val.forEach((v) =>
+        findChannelsAndContinuation(v, results, options, visited)
+      )
     } else if (typeof val === 'object') {
-      findChannelsAndContinuation(val, results)
+      findChannelsAndContinuation(val, results, options, visited)
     }
   })
 
@@ -548,7 +594,11 @@ export async function fetchSidebarGuide(
     accountMeta
   )
   if (!data) return {}
-  return findChannelsAndContinuation(data).channels
+  return findChannelsAndContinuation(
+    data,
+    { channels: {}, continuation: null },
+    { subscriptionsOnly: true }
+  ).channels
 }
 
 /**

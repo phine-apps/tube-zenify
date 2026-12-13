@@ -7,7 +7,39 @@
 
   const MAX_SCAN_DEPTH = 40
 
-  function traverseGuideEntries(onEntry) {
+  function findSubscriptionsSections(data) {
+    const sections = []
+    const visited = new WeakSet()
+
+    function scan(obj, depth = 0) {
+      if (!obj || typeof obj !== 'object' || depth > MAX_SCAN_DEPTH) return
+      if (typeof Node !== 'undefined' && obj instanceof Node) return
+      if (visited.has(obj)) return
+      visited.add(obj)
+
+      if (obj.guideSubscriptionsSectionRenderer) {
+        sections.push(obj.guideSubscriptionsSectionRenderer)
+        return
+      }
+
+      if (Array.isArray(obj)) {
+        for (let i = 0; i < obj.length; i++) {
+          scan(obj[i], depth + 1)
+        }
+        return
+      }
+
+      const keys = Object.keys(obj)
+      for (let i = 0; i < keys.length; i++) {
+        scan(obj[keys[i]], depth + 1)
+      }
+    }
+
+    scan(data)
+    return sections
+  }
+
+  function traverseGuideEntries(onEntry, subscriptionsOnly = false) {
     const guide = document.querySelector('ytd-guide-renderer')
     if (!guide || (!guide.data && !guide.__data__)) return
     const data = guide.data || guide.__data__
@@ -36,6 +68,14 @@
         if (key !== 'guideEntryRenderer') {
           search(obj[key], depth + 1)
         }
+      }
+    }
+
+    if (subscriptionsOnly) {
+      const subscriptionSections = findSubscriptionsSections(data)
+      if (subscriptionSections.length > 0) {
+        search(subscriptionSections)
+        return
       }
     }
 
@@ -113,7 +153,7 @@
           isLive,
           hasNewContent: hasNew,
         })
-      })
+      }, true)
 
       window.dispatchEvent(
         new CustomEvent('TUBE_ZENIFY_RESPONSE_GUIDE_DATA', { detail: results })

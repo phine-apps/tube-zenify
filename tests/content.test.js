@@ -81,6 +81,60 @@ describe('Content Script Scraper', () => {
     expect(result.channels['UC_NEW'].hasNewContent).toBe(true)
   })
 
+  it('ignores ytd-channel-renderer and ytd-grid-channel-renderer outside /feed/channels (e.g. on /watch)', () => {
+    document.body.innerHTML = `
+      <ytd-watch-flexy>
+        <ytd-channel-renderer>
+          <a id="main-link" href="/@WatchRecommendedChannel">
+            <yt-img-shadow><img src="https://example.com/unsubscribed.jpg"></yt-img-shadow>
+            <span id="channel-title">Watch Recommended</span>
+          </a>
+        </ytd-channel-renderer>
+      </ytd-watch-flexy>
+      <ytd-search hidden>
+        <ytd-channel-renderer>
+          <a id="main-link" href="/channel/UC_SEARCH_HIDDEN">
+            <yt-img-shadow><img src="https://example.com/search.jpg"></yt-img-shadow>
+            <span id="channel-title">Hidden Search Channel</span>
+          </a>
+        </ytd-channel-renderer>
+      </ytd-search>
+      <ytd-guide-subscriptions-section-renderer>
+        <ytd-guide-entry-renderer>
+          <a id="endpoint" href="/channel/UC_SUBSCRIBED">
+            <yt-img-shadow><img src="https://example.com/sub.jpg"></yt-img-shadow>
+            <span class="title">Subscribed Channel</span>
+          </a>
+        </ytd-guide-entry-renderer>
+      </ytd-guide-subscriptions-section-renderer>
+      <ytd-guide-section-renderer>
+        <ytd-guide-entry-renderer>
+          <a id="endpoint" href="/channel/UC_EXPLORE_TOPIC">
+            <yt-img-shadow><img src="https://example.com/topic.jpg"></yt-img-shadow>
+            <span class="title">Explore Topic</span>
+          </a>
+        </ytd-guide-entry-renderer>
+      </ytd-guide-section-renderer>
+    `
+
+    try {
+      window.history.pushState({}, '', '/watch?v=abc123')
+      const onWatch = scrapeChannels()
+      expect(onWatch.channels['@WatchRecommendedChannel']).toBeUndefined()
+      expect(onWatch.channels['UC_SEARCH_HIDDEN']).toBeUndefined()
+      expect(onWatch.channels['UC_EXPLORE_TOPIC']).toBeUndefined()
+      expect(onWatch.channels['UC_SUBSCRIBED']).toBeDefined()
+
+      window.history.pushState({}, '', '/feed/channels')
+      const onFeed = scrapeChannels()
+      expect(onFeed.channels['@WatchRecommendedChannel']).toBeDefined()
+      expect(onFeed.channels['UC_SEARCH_HIDDEN']).toBeUndefined()
+      expect(onFeed.channels['UC_SUBSCRIBED']).toBeDefined()
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
   // Add tests for mergeChannels
   describe('mergeChannels', async () => {
     it('merges fetched and scraped data', async () => {
