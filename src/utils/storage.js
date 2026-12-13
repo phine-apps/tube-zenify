@@ -297,11 +297,7 @@ export const Storage = {
       ),
     ])
 
-    const keysToRemove = [
-      ...channelSyncKeys,
-      ...playlistSyncKeys,
-      getScopedKey(userId, STORAGE_KEYS.CHANNELS),
-    ]
+    const keysToRemove = [...channelSyncKeys, ...playlistSyncKeys]
 
     await chrome.storage.sync.remove(keysToRemove)
     await chrome.storage.local.remove([

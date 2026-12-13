@@ -75,8 +75,8 @@
       const subscriptionSections = findSubscriptionsSections(data)
       if (subscriptionSections.length > 0) {
         search(subscriptionSections)
-        return
       }
+      return
     }
 
     search(data)

@@ -32,13 +32,19 @@ describe('MAIN World Script (src/content/main-world.js)', () => {
     const circularData = {
       sections: [
         {
-          guideEntryRenderer: {
-            channelId: 'UC_CIRCULAR',
-            formattedTitle: { simpleText: 'Circular Channel' },
-            thumbnail: {
-              thumbnails: [{ url: 'https://yt3.ggpht.com/avatar.jpg' }],
-            },
-            badges: { liveBroadcasting: true },
+          guideSubscriptionsSectionRenderer: {
+            items: [
+              {
+                guideEntryRenderer: {
+                  channelId: 'UC_CIRCULAR',
+                  formattedTitle: { simpleText: 'Circular Channel' },
+                  thumbnail: {
+                    thumbnails: [{ url: 'https://yt3.ggpht.com/avatar.jpg' }],
+                  },
+                  badges: { liveBroadcasting: true },
+                },
+              },
+            ],
           },
         },
       ],

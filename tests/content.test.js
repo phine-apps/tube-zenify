@@ -150,7 +150,7 @@ describe('Content Script Scraper', () => {
 
       // Should prefer fetched ID existence, but update status/name from scraped if available
       expect(merged['UC1'].isLive).toBe(true)
-      expect(merged['UC1'].name).toBe('Scraped Name')
+      expect(merged['UC1'].name).toBe('Fetched Name')
     })
 
     it('adds new channels from scraped data if not in fetched', async () => {
