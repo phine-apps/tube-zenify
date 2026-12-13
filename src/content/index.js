@@ -450,9 +450,9 @@ export function mergeChannels(fetched, scraped) {
           isLive: merged[canonicalId].isLive || scrapedChannel.isLive,
           hasNewContent:
             merged[canonicalId].hasNewContent || scrapedChannel.hasNewContent,
-          // Prefer scraped icon/name if available but keep ID
-          name: scrapedChannel.name || merged[canonicalId].name,
-          icon: scrapedChannel.icon || merged[canonicalId].icon,
+          // Preserve API name/icon when present; fall back to scraped values
+          name: merged[canonicalId].name || scrapedChannel.name,
+          icon: merged[canonicalId].icon || scrapedChannel.icon,
         }
       } else {
         // Add as new (this handles handles that didn't match any fetched ID)

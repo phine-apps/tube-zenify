@@ -44,15 +44,12 @@ describe('Storage Utils', () => {
 
   it('clearUserData removes both storages', async () => {
     await Storage.clearUserData(userId)
-    expect(chrome.storage.sync.remove).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        `${userId}_${STORAGE_KEYS.FOLDERS_META}`,
-        `${userId}_${STORAGE_KEYS.FOLDERS}`,
-        `${userId}_${STORAGE_KEYS.PLAYLIST_FOLDERS_META}`,
-        `${userId}_${STORAGE_KEYS.PLAYLIST_FOLDERS}`,
-        `${userId}_${STORAGE_KEYS.CHANNELS}`,
-      ])
-    )
+    expect(chrome.storage.sync.remove).toHaveBeenCalledWith([
+      `${userId}_${STORAGE_KEYS.FOLDERS_META}`,
+      `${userId}_${STORAGE_KEYS.FOLDERS}`,
+      `${userId}_${STORAGE_KEYS.PLAYLIST_FOLDERS_META}`,
+      `${userId}_${STORAGE_KEYS.PLAYLIST_FOLDERS}`,
+    ])
     expect(chrome.storage.local.remove).toHaveBeenCalledWith([
       `${userId}_${STORAGE_KEYS.CHANNELS}`,
       `${userId}_${STORAGE_KEYS.PLAYLISTS}`,

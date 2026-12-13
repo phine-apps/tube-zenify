@@ -489,13 +489,19 @@ export const ZenProvider = ({ children }) => {
       }
 
       // v2 format: { channels, playlists }
-      if (parsed.channels !== undefined || parsed.playlists !== undefined) {
+      const hasV2Channels =
+        Object.prototype.hasOwnProperty.call(parsed, 'channels') &&
+        parsed.channels !== undefined
+      const hasV2Playlists =
+        Object.prototype.hasOwnProperty.call(parsed, 'playlists') &&
+        parsed.playlists !== undefined
+      if (hasV2Channels || hasV2Playlists) {
         let totalSize = 0
-        if (parsed.channels) {
+        if (hasV2Channels) {
           validateFolderStructure(parsed.channels)
           totalSize += Storage.calculateSize(parsed.channels)
         }
-        if (parsed.playlists) {
+        if (hasV2Playlists) {
           validateFolderStructure(parsed.playlists)
           totalSize += Storage.calculateSize(parsed.playlists)
         }
@@ -511,13 +517,13 @@ export const ZenProvider = ({ children }) => {
               'Importing will overwrite your current folder structure. Continue?'
           )
         ) {
-          if (parsed.channels) {
+          if (hasV2Channels) {
             setChannelStructure({
               root: parsed.channels.root,
               uncategorized: parsed.channels.uncategorized || [],
             })
           }
-          if (parsed.playlists) {
+          if (hasV2Playlists) {
             setPlaylistStructure({
               root: parsed.playlists.root,
               uncategorized: parsed.playlists.uncategorized || [],
