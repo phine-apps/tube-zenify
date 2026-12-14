@@ -8,6 +8,7 @@ import {
   Trash2,
   Edit2,
   Palette,
+  ListFilter,
   X,
 } from 'lucide-react'
 import clsx from 'clsx'
@@ -31,6 +32,8 @@ const Folder = ({ folder }) => {
     selectedFolderId,
     selectFolder,
     toggleFolder,
+    activeFeedFolderId,
+    openFolderFeed,
   } = useZen()
   const isOpen = folder.expanded || false
   const [isEditing, setIsEditing] = useState(false)
@@ -295,6 +298,37 @@ const Folder = ({ folder }) => {
               )}
               {itemCount}
             </span>
+            {activeTab === 'channels' && (
+              <button
+                type="button"
+                className={clsx(
+                  'p-1 rounded transition-all',
+                  activeFeedFolderId === folder.id
+                    ? 'bg-zen-accent/15 text-zen-accent opacity-100'
+                    : 'opacity-0 group-hover:opacity-100 text-gray-300 hover:text-zen-accent hover:bg-zen-accent/10'
+                )}
+                title={
+                  chrome.i18n.getMessage('filterFolderFeed') ||
+                  'Filter Subscriptions feed'
+                }
+                aria-label={
+                  chrome.i18n.getMessage('filterFolderFeed') ||
+                  'Filter Subscriptions feed'
+                }
+                onClick={(e) => {
+                  e.stopPropagation()
+                  openFolderFeed(folder.id, e)
+                }}
+                onAuxClick={(e) => {
+                  if (e.button === 1) {
+                    e.stopPropagation()
+                    openFolderFeed(folder.id, e)
+                  }
+                }}
+              >
+                <ListFilter size={13} />
+              </button>
+            )}
             <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
               <button
                 className="p-1 hover:bg-zen-accent/10 text-gray-300 hover:text-zen-accent rounded transition-all"

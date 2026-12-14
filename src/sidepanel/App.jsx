@@ -69,7 +69,7 @@ const MainLayout = () => {
               e.stopPropagation()
               setShowCreateModal(true)
             }}
-            className="p-2 text-zen-muted hover:text-zen-accent hover:bg-purple-50 dark:hover:bg-zen-accent/10 rounded-full transition-colors duration-200"
+            className="p-2 text-zen-muted hover:text-zen-accent hover:bg-zen-accent/10 rounded-full transition-colors duration-200"
             title={chrome.i18n.getMessage('folderNew') || 'New Folder'}
           >
             <FolderPlus size={18} />
@@ -238,7 +238,7 @@ const MainLayout = () => {
             className={clsx(
               'flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all duration-200',
               activeTab === 'channels'
-                ? 'bg-zen-accent text-white shadow-sm'
+                ? 'bg-zen-accent text-zen-accent-fg shadow-sm'
                 : 'text-zen-muted hover:text-zen-text hover:bg-zen-bg/60'
             )}
           >
@@ -251,7 +251,7 @@ const MainLayout = () => {
             className={clsx(
               'flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all duration-200',
               activeTab === 'playlists'
-                ? 'bg-zen-accent text-white shadow-sm'
+                ? 'bg-zen-accent text-zen-accent-fg shadow-sm'
                 : 'text-zen-muted hover:text-zen-text hover:bg-zen-bg/60'
             )}
           >

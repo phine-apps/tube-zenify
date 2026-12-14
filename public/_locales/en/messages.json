@@ -343,6 +343,34 @@
   "prefChannelTargetVideos": {
     "message": "Videos",
     "description": "Channel videos tab option"
+  },
+  "filterFolderFeed": {
+    "message": "Filter Subscriptions feed",
+    "description": "Button tooltip to filter the YouTube Subscriptions feed by this folder"
+  },
+  "feedFilterAll": {
+    "message": "All",
+    "description": "Chip label to show all channels in Subscriptions feed"
+  },
+  "feedFilterActive": {
+    "message": "Filtering feed:",
+    "description": "Label prefix in active feed filter banner"
+  },
+  "feedFilterClear": {
+    "message": "Clear filter",
+    "description": "Button to clear active Subscriptions feed filter"
+  },
+  "feedFilterNoMatches": {
+    "message": "No matching videos found in the scanned subscriptions. Click \"Load more\" to scan older videos.",
+    "description": "Message shown on Subscriptions page when no scanned videos match the selected folder"
+  },
+  "feedFilterLoadMore": {
+    "message": "Load more",
+    "description": "Button to scan older videos on Subscriptions page"
+  },
+  "feedFilterLoading": {
+    "message": "Scanning subscriptions...",
+    "description": "Status text while scanning subscription pages in memory"
   }
 }
 

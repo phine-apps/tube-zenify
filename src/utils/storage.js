@@ -276,6 +276,34 @@ export const Storage = {
   },
 
   /**
+   * Get active subscriptions feed folder filter ID from local storage
+   * @param {string} userId
+   * @returns {Promise<string | null>}
+   */
+  async getFeedFilter(userId) {
+    if (!userId) return null
+    const key = getScopedKey(userId, STORAGE_KEYS.FEED_FILTER)
+    const result = await chrome.storage.local.get(key)
+    const val = result?.[key]
+    return typeof val === 'string' && val ? val : null
+  },
+
+  /**
+   * Save active subscriptions feed folder filter ID to local storage
+   * @param {string} userId
+   * @param {string | null} folderId
+   */
+  async saveFeedFilter(userId, folderId) {
+    if (!userId) return
+    const key = getScopedKey(userId, STORAGE_KEYS.FEED_FILTER)
+    if (!folderId) {
+      await chrome.storage.local.remove(key)
+    } else {
+      await chrome.storage.local.set({ [key]: folderId })
+    }
+  },
+
+  /**
    * Clear all data for a user
    * @param {string} userId
    */
@@ -303,6 +331,7 @@ export const Storage = {
     await chrome.storage.local.remove([
       getScopedKey(userId, STORAGE_KEYS.CHANNELS),
       getScopedKey(userId, STORAGE_KEYS.PLAYLISTS),
+      getScopedKey(userId, STORAGE_KEYS.FEED_FILTER),
     ])
   },
 }

@@ -304,6 +304,27 @@
   },
   "prefChannelTargetVideos": {
     "message": "视频列表"
+  },
+  "filterFolderFeed": {
+    "message": "筛选订阅动态"
+  },
+  "feedFilterAll": {
+    "message": "全部"
+  },
+  "feedFilterActive": {
+    "message": "正在筛选动态："
+  },
+  "feedFilterClear": {
+    "message": "清除筛选"
+  },
+  "feedFilterNoMatches": {
+    "message": "已扫描的视频中暂无匹配项。点击“加载更多”可继续查找更早的视频。"
+  },
+  "feedFilterLoadMore": {
+    "message": "加载更多"
+  },
+  "feedFilterLoading": {
+    "message": "正在筛选订阅视频..."
   }
 }
 
