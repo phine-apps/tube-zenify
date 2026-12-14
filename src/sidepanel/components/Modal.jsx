@@ -88,7 +88,7 @@ const Modal = ({
             <button
               onClick={handleConfirm}
               disabled={!value.trim()}
-              className="px-5 py-2 text-sm font-semibold text-white bg-zen-accent hover:bg-zen-accent/90 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg shadow-sm shadow-zen-accent/20 transition-all active:scale-95"
+              className="px-5 py-2 text-sm font-semibold text-zen-accent-fg bg-zen-accent hover:bg-zen-accent/90 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg shadow-sm shadow-zen-accent/20 transition-all active:scale-95"
             >
               {confirmLabel}
             </button>

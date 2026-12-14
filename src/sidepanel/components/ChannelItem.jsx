@@ -128,7 +128,7 @@ const ChannelItem = ({
             className={clsx(
               'w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors',
               isSelected
-                ? 'bg-zen-accent border-zen-accent text-white'
+                ? 'bg-zen-accent border-zen-accent text-zen-accent-fg'
                 : 'border-zen-muted/60 bg-zen-surface'
             )}
           >

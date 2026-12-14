@@ -53,7 +53,25 @@ describe('Storage Utils', () => {
     expect(chrome.storage.local.remove).toHaveBeenCalledWith([
       `${userId}_${STORAGE_KEYS.CHANNELS}`,
       `${userId}_${STORAGE_KEYS.PLAYLISTS}`,
+      `${userId}_${STORAGE_KEYS.FEED_FILTER}`,
     ])
+  })
+
+  it('getFeedFilter and saveFeedFilter store and clear active folder filter', async () => {
+    await Storage.saveFeedFilter(userId, 'folder_tech')
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      [`${userId}_${STORAGE_KEYS.FEED_FILTER}`]: 'folder_tech',
+    })
+
+    chrome.storage.local.get.mockResolvedValue({
+      [`${userId}_${STORAGE_KEYS.FEED_FILTER}`]: 'folder_tech',
+    })
+    expect(await Storage.getFeedFilter(userId)).toBe('folder_tech')
+
+    await Storage.saveFeedFilter(userId, null)
+    expect(chrome.storage.local.remove).toHaveBeenCalledWith(
+      `${userId}_${STORAGE_KEYS.FEED_FILTER}`
+    )
   })
 
   it('getPlaylistFolders and savePlaylistFolders use playlist sync keys', async () => {

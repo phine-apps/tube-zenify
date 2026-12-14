@@ -1,6 +1,11 @@
 import { Identity, extractBalancedJsonObject } from '../utils/identity.js'
 import { SYSTEM_PLAYLIST_IDS } from '../utils/constants.js'
 import { fetchPlaylistsPipeline } from '../background/library.js'
+import { createSubscriptionsFeedController } from './feedFilter.js'
+
+const feedController = createSubscriptionsFeedController({
+  getCredentials: resolveYoutubeCredentials,
+})
 
 // Helper to extract channel data from the DOM (fallback for visible items)
 export function scrapeChannels() {
@@ -612,6 +617,22 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     }
     return true
   }
+
+  if (request.action === 'APPLY_FEED_FILTER') {
+    ;(async () => {
+      try {
+        await feedController.applyExternalFilter(
+          request.folderId ?? null,
+          request.userId
+        )
+        sendResponse({ ok: true })
+      } catch (e) {
+        console.error('TubeZenify: APPLY_FEED_FILTER Error:', e)
+        sendResponse({ ok: false, error: e.message || e.toString() })
+      }
+    })()
+    return true
+  }
 })
 
 // Setup MutationObserver to detect when the guide is loaded/changed
@@ -707,3 +728,4 @@ window.addEventListener('yt-navigate-finish', () => {
 
 startObserving()
 syncChannels()
+feedController.start()

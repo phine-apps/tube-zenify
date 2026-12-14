@@ -5,6 +5,7 @@
   --color-zen-surface: var(--zen-surface);
   --color-zen-primary: var(--zen-text-secondary);
   --color-zen-accent: var(--zen-accent);
+  --color-zen-accent-fg: var(--zen-accent-fg);
   --color-zen-text: var(--zen-text);
   --color-zen-muted: var(--zen-muted);
   --color-zen-live: var(--zen-live);
@@ -41,7 +42,8 @@
   --zen-text-secondary: #4b5563;
   --zen-muted: #9ca3af;
   --zen-border: #e5e7eb;
-  --zen-accent: #8b5cf6;
+  --zen-accent: #18181b;
+  --zen-accent-fg: #ffffff;
   --zen-live: #ef4444;
 }
 
@@ -53,7 +55,8 @@
     --zen-text-secondary: #9ca3af; /* gray-400 */
     --zen-muted: #6b7280; /* gray-500 */
     --zen-border: #374151; /* gray-700 */
-    --zen-accent: #a78bfa; /* violet-400 */
+    --zen-accent: #f3f4f6; /* gray-100 */
+    --zen-accent-fg: #111827; /* gray-900 */
     --zen-live: #f87171; /* red-400 */
   }
 }

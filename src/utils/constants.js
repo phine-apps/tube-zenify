@@ -8,6 +8,7 @@ export const STORAGE_KEYS = {
   PLAYLIST_FOLDERS_META: 'zen_playlist_folders_meta', // Sharding metadata
   PLAYLISTS: 'zen_playlists',
   LAST_SYNC: 'zen_last_sync',
+  FEED_FILTER: 'zen_feed_filter',
 }
 
 export const SYSTEM_PLAYLIST_IDS = new Set(['WL', 'LL', 'HL', 'LM'])

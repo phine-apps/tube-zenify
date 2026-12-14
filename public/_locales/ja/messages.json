@@ -258,6 +258,27 @@
   },
   "prefChannelTargetVideos": {
     "message": "動画一覧"
+  },
+  "filterFolderFeed": {
+    "message": "登録チャンネルを絞り込む"
+  },
+  "feedFilterAll": {
+    "message": "すべて"
+  },
+  "feedFilterActive": {
+    "message": "フィード絞り込み中:"
+  },
+  "feedFilterClear": {
+    "message": "絞り込みを解除"
+  },
+  "feedFilterNoMatches": {
+    "message": "スキャン済みの動画に該当がありません。「さらに読み込む」で過去の動画を追加検索できます。"
+  },
+  "feedFilterLoadMore": {
+    "message": "さらに読み込む"
+  },
+  "feedFilterLoading": {
+    "message": "登録チャンネルを検索中..."
   }
 }
 

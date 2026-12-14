@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Storage } from '../../utils/storage'
-import { SYNC_LIMIT } from '../../utils/constants'
+import { STORAGE_KEYS, SYNC_LIMIT } from '../../utils/constants'
 import { ZenContext } from './zenContextValue'
 import {
   useFolderStructure,
@@ -56,6 +56,7 @@ export const ZenProvider = ({ children }) => {
   const [searchTerm, setSearchTerm] = useState('')
   const [storageWarning, setStorageWarning] = useState(null)
   const [selectedFolderId, setSelectedFolderId] = useState(null)
+  const [activeFeedFolderId, setActiveFeedFolderId] = useState(null)
   const [isConnecting, setIsConnecting] = useState(true)
   const [isMigrating, setIsMigrating] = useState(false)
   const [isLoginRequired, setIsLoginRequired] = useState(false)
@@ -241,16 +242,46 @@ export const ZenProvider = ({ children }) => {
           savedPlaylistsStruct,
           cachedChannels,
           cachedPlaylists,
+          savedFeedFilter,
         ] = await Promise.all([
           Storage.getFolders(userId),
           Storage.getPlaylistFolders(userId),
           Storage.getChannels(userId),
           Storage.getPlaylists(userId),
+          Storage.getFeedFilter(userId),
         ])
         if (cancelled) return
 
         setChannelStructure(savedChannelsStruct || EMPTY_STRUCTURE())
         setPlaylistStructure(savedPlaylistsStruct || EMPTY_STRUCTURE())
+        let isOnSubscriptionsTab = false
+        try {
+          const activeTabs = await chrome.tabs?.query?.({
+            active: true,
+            currentWindow: true,
+          })
+          const activeUrl = Array.isArray(activeTabs) ? activeTabs[0]?.url : ''
+          isOnSubscriptionsTab = Boolean(
+            activeUrl && activeUrl.includes('youtube.com/feed/subscriptions')
+          )
+        } catch (_e) {
+          isOnSubscriptionsTab = false
+        }
+        if (isOnSubscriptionsTab) {
+          setActiveFeedFolderId(savedFeedFilter || null)
+        } else {
+          setActiveFeedFolderId(null)
+          if (savedFeedFilter) {
+            Storage.saveFeedFilter(userId, null).catch(() => {})
+          }
+        }
+
+        try {
+          const p = chrome.storage.local.set({ zen_last_user_id: userId })
+          if (p && typeof p.catch === 'function') p.catch(() => {})
+        } catch (_e) {
+          // Ignore storage error
+        }
 
         if (cachedChannels && Object.keys(cachedChannels).length > 0) {
           setChannels((prev) =>
@@ -449,6 +480,144 @@ export const ZenProvider = ({ children }) => {
     chrome.runtime.sendMessage({ action: 'START_SCRAPE' })
   }, [])
 
+  // Keep activeFeedFolderId synced when user clicks filter chips directly on YouTube
+  useEffect(() => {
+    if (!userId || !chrome?.storage?.onChanged?.addListener) return
+    const feedFilterKey = `${userId}_${STORAGE_KEYS.FEED_FILTER}`
+    const handleStorageChange = (changes, areaName) => {
+      if (areaName !== 'local') return
+      if (Object.prototype.hasOwnProperty.call(changes, feedFilterKey)) {
+        const nextVal = changes[feedFilterKey]?.newValue
+        setActiveFeedFolderId(
+          typeof nextVal === 'string' && nextVal ? nextVal : null
+        )
+      }
+    }
+    chrome.storage.onChanged.addListener(handleStorageChange)
+
+    const syncWithTabUrl = (url) => {
+      if (typeof url !== 'string') return
+      if (!url.includes('youtube.com/feed/subscriptions')) {
+        setActiveFeedFolderId((prev) => {
+          if (prev) {
+            Storage.saveFeedFilter(userId, null).catch(() => {})
+          }
+          return null
+        })
+      }
+    }
+
+    const handleTabUpdated = (_tabId, changeInfo, tab) => {
+      if (!tab?.active) return
+      const nextUrl = changeInfo?.url || tab?.url
+      if (nextUrl) syncWithTabUrl(nextUrl)
+    }
+
+    const handleTabActivated = async (activeInfo) => {
+      try {
+        const tab = await chrome.tabs?.get?.(activeInfo.tabId)
+        if (tab?.url) syncWithTabUrl(tab.url)
+      } catch (_e) {
+        // Ignore tab lookup errors
+      }
+    }
+
+    chrome.tabs?.onUpdated?.addListener?.(handleTabUpdated)
+    chrome.tabs?.onActivated?.addListener?.(handleTabActivated)
+
+    return () => {
+      chrome.storage.onChanged.removeListener(handleStorageChange)
+      chrome.tabs?.onUpdated?.removeListener?.(handleTabUpdated)
+      chrome.tabs?.onActivated?.removeListener?.(handleTabActivated)
+    }
+  }, [userId])
+
+  const notifySubscriptionsTabs = useCallback((folderId, uid) => {
+    if (!chrome?.tabs?.query) return
+    const sendToTabs = (tabs) => {
+      if (!Array.isArray(tabs)) return
+      tabs.forEach((tab) => {
+        if (tab?.id) {
+          chrome.tabs.sendMessage(
+            tab.id,
+            { action: 'APPLY_FEED_FILTER', folderId, userId: uid },
+            () => {
+              void chrome.runtime.lastError
+            }
+          )
+        }
+      })
+    }
+    try {
+      const result = chrome.tabs.query(
+        { url: '*://*.youtube.com/feed/subscriptions*' },
+        sendToTabs
+      )
+      if (result && typeof result.then === 'function') {
+        result.then(sendToTabs).catch(() => {})
+      }
+    } catch (_e) {
+      // Ignore tab messaging errors
+    }
+  }, [])
+
+  const openFolderFeed = useCallback(async (folderId, event) => {
+    const nextFolderId = folderId || null
+    setActiveFeedFolderId(nextFolderId)
+    const uid = userIdRef.current
+    if (uid) {
+      try {
+        await Storage.saveFeedFilter(uid, nextFolderId)
+      } catch (e) {
+        console.error('Failed to save feed filter', e)
+      }
+    }
+
+    const feedUrl = 'https://www.youtube.com/feed/subscriptions'
+    if (event?.ctrlKey || event?.metaKey || event?.button === 1) {
+      chrome.tabs.create({ url: feedUrl })
+      return
+    }
+
+    try {
+      const tabs = await chrome.tabs.query({
+        active: true,
+        currentWindow: true,
+      })
+      const activeTabObj = Array.isArray(tabs) ? tabs[0] : null
+      if (activeTabObj?.url?.includes('youtube.com/feed/subscriptions')) {
+        chrome.tabs.sendMessage(
+          activeTabObj.id,
+          {
+            action: 'APPLY_FEED_FILTER',
+            folderId: nextFolderId,
+            userId: uid,
+          },
+          () => {
+            void chrome.runtime.lastError
+          }
+        )
+        return
+      }
+      chrome.tabs.update(activeTabObj?.id, { url: feedUrl })
+    } catch (_e) {
+      chrome.tabs.update(undefined, { url: feedUrl })
+    }
+  }, [])
+
+  const clearFeedFilter = useCallback(async () => {
+    setActiveFeedFolderId(null)
+    const uid = userIdRef.current
+    if (uid) {
+      try {
+        await Storage.saveFeedFilter(uid, null)
+      } catch (e) {
+        console.error('Failed to clear feed filter', e)
+      }
+    }
+    notifySubscriptionsTabs(null, uid)
+  }, [notifySubscriptionsTabs])
+
   const openYouTube = useCallback(() => {
     chrome.tabs.create({ url: 'https://www.youtube.com/feed/subscriptions' })
   }, [])
@@ -599,7 +768,12 @@ export const ZenProvider = ({ children }) => {
         renameFolder: (id, name) =>
           activeActions.renameFolder(id, activeStructure, name),
         updateFolderAppearance: activeActions.updateFolderAppearance,
-        deleteFolder: activeActions.deleteFolder,
+        deleteFolder: (id) => {
+          activeActions.deleteFolder(id)
+          if (activeTab === 'channels' && activeFeedFolderId === id) {
+            clearFeedFilter()
+          }
+        },
         toggleAllFolders: activeActions.toggleAllFolders,
         toggleFolder: activeActions.toggleFolder,
         exportSettings,
@@ -618,6 +792,9 @@ export const ZenProvider = ({ children }) => {
         setStorageWarning,
         selectedFolderId,
         selectFolder: setSelectedFolderId,
+        activeFeedFolderId,
+        openFolderFeed,
+        clearFeedFilter,
         isConnecting,
         isLoaded,
         isMigrating,

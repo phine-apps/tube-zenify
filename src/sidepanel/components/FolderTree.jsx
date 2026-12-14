@@ -12,6 +12,7 @@ import {
   ArrowUpDown,
   CheckSquare,
   FolderInput,
+  ListFilter,
   X,
 } from 'lucide-react'
 
@@ -29,6 +30,9 @@ const FolderTree = () => {
     items,
     activeTab,
     isConnecting,
+    activeFeedFolderId,
+    openFolderFeed,
+    clearFeedFilter,
   } = useZen()
   const [isUncategorizedOpen, setIsUncategorizedOpen] = useState(true)
   const [batchState, setBatchState] = useState(() => ({
@@ -126,6 +130,11 @@ const FolderTree = () => {
   const hasAnyItems =
     folderStructure.root.length > 0 || folderStructure.uncategorized.length > 0
 
+  const activeFeedFolder = useMemo(() => {
+    if (activeTab !== 'channels' || !activeFeedFolderId) return null
+    return availableFolders.find((f) => f.id === activeFeedFolderId) || null
+  }, [activeTab, activeFeedFolderId, availableFolders])
+
   return (
     <div
       ref={drop}
@@ -134,6 +143,39 @@ const FolderTree = () => {
         isOver && 'bg-zen-accent/5 ring-1 ring-zen-accent/50'
       )}
     >
+      {/* Active Subscriptions Feed Filter Banner */}
+      {activeFeedFolder && (
+        <div
+          className="mb-2 px-2.5 py-2 rounded-xl bg-zen-accent/10 border border-zen-accent/30 flex items-center gap-2 text-xs"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <ListFilter size={13} className="text-zen-accent shrink-0" />
+          <button
+            type="button"
+            onClick={(e) => openFolderFeed(activeFeedFolder.id, e)}
+            className="flex-1 min-w-0 text-left truncate text-zen-text hover:text-zen-accent transition-colors"
+            title={activeFeedFolder.label}
+          >
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-zen-muted mr-1.5">
+              {chrome.i18n.getMessage('feedFilterActive') || 'Filtering feed:'}
+            </span>
+            <span className="font-semibold text-zen-accent">
+              {activeFeedFolder.label}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={clearFeedFilter}
+            className="p-1 rounded-md text-zen-muted hover:text-zen-text hover:bg-zen-surface transition-colors shrink-0"
+            title={chrome.i18n.getMessage('feedFilterClear') || 'Clear filter'}
+            aria-label={
+              chrome.i18n.getMessage('feedFilterClear') || 'Clear filter'
+            }
+          >
+            <X size={12} />
+          </button>
+        </div>
+      )}
       {/* Search / Filter Empty State */}
       {hasFilterActive && isEmpty && (
         <div className="flex flex-col items-center justify-center py-10 text-zen-muted opacity-60 space-y-2">
@@ -279,7 +321,7 @@ const FolderTree = () => {
                     className={clsx(
                       'p-1 rounded-md transition-colors',
                       isBatchMode
-                        ? 'bg-zen-accent text-white'
+                        ? 'bg-zen-accent text-zen-accent-fg'
                         : 'text-zen-muted hover:text-zen-accent hover:bg-zen-accent/10'
                     )}
                     title={
@@ -347,7 +389,7 @@ const FolderTree = () => {
                           type="button"
                           onClick={handleBatchMove}
                           disabled={selectedBatchIds.size === 0}
-                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-zen-accent text-white hover:bg-zen-accent/90 disabled:opacity-40 disabled:cursor-not-allowed transition-all shrink-0"
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-zen-accent text-zen-accent-fg hover:bg-zen-accent/90 disabled:opacity-40 disabled:cursor-not-allowed transition-all shrink-0"
                         >
                           <FolderInput size={13} />
                           <span>
