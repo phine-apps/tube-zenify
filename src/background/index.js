@@ -309,21 +309,42 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
                 tryTab(index + 1)
                 return
               }
-              if (
-                response &&
-                response.channels &&
-                Object.keys(response.channels).length > 0
-              ) {
+              if (!response) {
                 safeSendRuntimeMessage({
-                  action: 'CHANNELS_UPDATED',
-                  channels: response.channels,
-                  isLoggedIn: response.isLoggedIn,
-                  gaiaId: response.gaiaId,
-                  source: 'tab',
+                  action: 'CONNECTION_ERROR',
+                  error:
+                    chrome.i18n?.getMessage?.('statusConnectionFailed') ||
+                    'Connection failed',
+                  isLoginRequired: false,
                 })
+                return
               }
+              if (response.error) {
+                safeSendRuntimeMessage({
+                  action: 'CONNECTION_ERROR',
+                  error: response.error,
+                  isLoginRequired: false,
+                })
+                return
+              }
+              if (response.isLoggedIn === false) {
+                safeSendRuntimeMessage({
+                  action: 'CONNECTION_ERROR',
+                  error:
+                    chrome.i18n?.getMessage?.('statusLoginRequired') ||
+                    'Login to YouTube required.',
+                  isLoginRequired: true,
+                })
+                return
+              }
+              safeSendRuntimeMessage({
+                action: 'CHANNELS_UPDATED',
+                channels: response.channels || {},
+                isLoggedIn: response.isLoggedIn,
+                gaiaId: response.gaiaId,
+                source: 'tab',
+              })
               if (
-                response &&
                 response.playlists &&
                 Object.keys(response.playlists).length > 0
               ) {

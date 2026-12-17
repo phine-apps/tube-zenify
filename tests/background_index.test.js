@@ -135,4 +135,66 @@ describe('Background Service Worker (src/background/index.js)', () => {
     expect(chrome.storage.local.remove).toHaveBeenCalledWith('yt_credentials')
     expect(chrome.storage.local.get).not.toHaveBeenCalled()
   })
+
+  it('sends CONNECTION_ERROR with isLoginRequired when YouTube tab reports logged-out state (Regression: Bug #4)', () => {
+    chrome.tabs.query.mockImplementation((_q, cb) =>
+      cb([{ id: 11, active: true, url: 'https://www.youtube.com/' }])
+    )
+    chrome.tabs.sendMessage.mockImplementation((_tabId, _msg, cb) => {
+      cb({ channels: {}, playlists: {}, isLoggedIn: false, gaiaId: null })
+    })
+
+    onMessageHandler({ action: 'START_SCRAPE' }, {}, vi.fn())
+
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'CONNECTION_ERROR',
+        isLoginRequired: true,
+      })
+    )
+  })
+
+  it('sends CONNECTION_ERROR when GET_CHANNELS returns an error payload (Regression: Bug #4)', () => {
+    chrome.tabs.query.mockImplementation((_q, cb) =>
+      cb([{ id: 12, active: true, url: 'https://www.youtube.com/' }])
+    )
+    chrome.tabs.sendMessage.mockImplementation((_tabId, _msg, cb) => {
+      cb({
+        channels: {},
+        playlists: {},
+        isLoggedIn: false,
+        error: 'Fetch failed',
+      })
+    })
+
+    onMessageHandler({ action: 'START_SCRAPE' }, {}, vi.fn())
+
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'CONNECTION_ERROR',
+        error: 'Fetch failed',
+        isLoginRequired: false,
+      })
+    )
+  })
+
+  it('still emits CHANNELS_UPDATED when logged-in user has 0 subscriptions so spinner clears (Regression: Bug #4)', () => {
+    chrome.tabs.query.mockImplementation((_q, cb) =>
+      cb([{ id: 13, active: true, url: 'https://www.youtube.com/' }])
+    )
+    chrome.tabs.sendMessage.mockImplementation((_tabId, _msg, cb) => {
+      cb({ channels: {}, playlists: {}, isLoggedIn: true, gaiaId: 'GAIA_ZERO' })
+    })
+
+    onMessageHandler({ action: 'START_SCRAPE' }, {}, vi.fn())
+
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'CHANNELS_UPDATED',
+        channels: {},
+        isLoggedIn: true,
+        gaiaId: 'GAIA_ZERO',
+      })
+    )
+  })
 })

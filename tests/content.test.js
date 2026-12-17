@@ -278,4 +278,55 @@ describe('Content Script Scraper', () => {
       }
     })
   })
+
+  describe('resolveYoutubeCredentials (Regression: Bug #2)', () => {
+    it('persists gaiaId inside yt_credentials on browse pages and rejects stale cross-account cache on /watch', async () => {
+      const { resolveYoutubeCredentials } = await import('../src/content/index')
+      chrome.storage.local.set.mockClear()
+      chrome.storage.local.get.mockReset()
+
+      // 1. Browse page: should save gaiaId alongside apiKey/context
+      document.body.innerHTML = `
+        <script>
+          ytcfg.set({"INNERTUBE_API_KEY":"KEY_A","INNERTUBE_CLIENT_VERSION":"2.1","INNERTUBE_CONTEXT":{"client":{"clientName":"WEB"},"user":{"onBehalfOfUser":"GAIA_A"}}});
+        </script>
+      `
+      window.history.pushState({}, '', '/')
+      const browseCreds = await resolveYoutubeCredentials()
+      expect(browseCreds.apiKey).toBe('KEY_A')
+      expect(chrome.storage.local.set).toHaveBeenCalledWith({
+        yt_credentials: expect.objectContaining({
+          apiKey: 'KEY_A',
+          gaiaId: 'GAIA_A',
+        }),
+      })
+
+      // 2. Watch page for Account B while cache holds Account A: must NOT reuse Account A's cached credentials
+      document.body.innerHTML = `
+        <script>
+          ytcfg.set({"INNERTUBE_API_KEY":"KEY_B","INNERTUBE_CLIENT_VERSION":"2.2","INNERTUBE_CONTEXT":{"client":{"clientName":"WEB"},"user":{"onBehalfOfUser":"GAIA_B"}}});
+        </script>
+      `
+      chrome.storage.local.get.mockResolvedValue({
+        yt_credentials: {
+          apiKey: 'KEY_A',
+          context: {
+            client: { clientName: 'WEB' },
+            user: { onBehalfOfUser: 'GAIA_A' },
+          },
+          clientVersion: '2.1',
+          gaiaId: 'GAIA_A',
+        },
+      })
+
+      try {
+        window.history.pushState({}, '', '/watch?v=xyz')
+        const watchCreds = await resolveYoutubeCredentials()
+        expect(watchCreds.apiKey).toBe('KEY_B')
+        expect(watchCreds.context.user.onBehalfOfUser).toBe('GAIA_B')
+      } finally {
+        window.history.pushState({}, '', '/')
+      }
+    })
+  })
 })

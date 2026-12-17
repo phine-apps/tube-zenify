@@ -234,7 +234,7 @@ function extractYouTubeConfig() {
   return { apiKey, context, clientVersion, sapisid }
 }
 
-async function resolveYoutubeCredentials() {
+export async function resolveYoutubeCredentials() {
   const ytcfg = await requestFromPageContext(
     'TUBE_ZENIFY_REQUEST_YTCFG',
     'TUBE_ZENIFY_RESPONSE_YTCFG',
@@ -265,6 +265,9 @@ async function resolveYoutubeCredentials() {
   let delegatedSessionId = ytcfg?.delegatedSessionId || ''
   let visitorData = ytcfg?.visitorData || ''
 
+  const currentGaiaId =
+    Identity.extractGaiaId() || context?.user?.onBehalfOfUser || null
+
   const isWatchPage = window.location.pathname.startsWith('/watch')
   if (apiKey && Object.keys(context).length > 0 && !isWatchPage) {
     chrome.storage.local.set({
@@ -276,31 +279,39 @@ async function resolveYoutubeCredentials() {
         sessionIndex,
         delegatedSessionId,
         visitorData,
+        gaiaId: currentGaiaId,
         timestamp: Date.now(),
       },
     })
   }
 
   // If on Watch page, prefer cached credentials (which are likely from Home/Browse)
-  // because the Watch page context is often polluted and fails to fetch the Guide
+  // because the Watch page context is often polluted and fails to fetch the Guide.
+  // Never reuse cached credentials from a different GAIA account.
   if (isWatchPage) {
     try {
       const cached = await chrome.storage.local.get('yt_credentials')
+      const cachedCreds = cached?.yt_credentials
+      const isSameAccount =
+        !currentGaiaId ||
+        !cachedCreds?.gaiaId ||
+        cachedCreds.gaiaId === currentGaiaId
       if (
-        cached.yt_credentials &&
-        cached.yt_credentials.apiKey &&
-        cached.yt_credentials.context
+        cachedCreds &&
+        cachedCreds.apiKey &&
+        cachedCreds.context &&
+        isSameAccount
       ) {
-        apiKey = cached.yt_credentials.apiKey
-        context = cached.yt_credentials.context
-        clientVersion = cached.yt_credentials.clientVersion
-        sapisid = sapisid || cached.yt_credentials.sapisid || ''
+        apiKey = cachedCreds.apiKey
+        context = cachedCreds.context
+        clientVersion = cachedCreds.clientVersion
+        sapisid = sapisid || cachedCreds.sapisid || ''
         if (sessionIndex === undefined) {
-          sessionIndex = cached.yt_credentials.sessionIndex
+          sessionIndex = cachedCreds.sessionIndex
         }
         delegatedSessionId =
-          delegatedSessionId || cached.yt_credentials.delegatedSessionId || ''
-        visitorData = visitorData || cached.yt_credentials.visitorData || ''
+          delegatedSessionId || cachedCreds.delegatedSessionId || ''
+        visitorData = visitorData || cachedCreds.visitorData || ''
       }
     } catch (_e) {
       // Ignore fallback error
