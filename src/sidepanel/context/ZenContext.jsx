@@ -254,20 +254,16 @@ export const ZenProvider = ({ children }) => {
 
         setChannelStructure(savedChannelsStruct || EMPTY_STRUCTURE())
         setPlaylistStructure(savedPlaylistsStruct || EMPTY_STRUCTURE())
-        let isOnSubscriptionsTab = false
+        let hasSubscriptionsTab = false
         try {
-          const activeTabs = await chrome.tabs?.query?.({
-            active: true,
-            currentWindow: true,
+          const subTabs = await chrome.tabs?.query?.({
+            url: '*://*.youtube.com/feed/subscriptions*',
           })
-          const activeUrl = Array.isArray(activeTabs) ? activeTabs[0]?.url : ''
-          isOnSubscriptionsTab = Boolean(
-            activeUrl && activeUrl.includes('youtube.com/feed/subscriptions')
-          )
+          hasSubscriptionsTab = Array.isArray(subTabs) && subTabs.length > 0
         } catch (_e) {
-          isOnSubscriptionsTab = false
+          hasSubscriptionsTab = false
         }
-        if (isOnSubscriptionsTab) {
+        if (hasSubscriptionsTab) {
           setActiveFeedFolderId(savedFeedFilter || null)
         } else {
           setActiveFeedFolderId(null)
@@ -393,19 +389,31 @@ export const ZenProvider = ({ children }) => {
 
   // Auto-save channels metadata (local storage)
   useEffect(() => {
-    if (!userId || Object.keys(channels).length === 0) return
+    if (
+      !isLoaded ||
+      !userId ||
+      isMigrating ||
+      Object.keys(channels).length === 0
+    )
+      return
     Storage.saveChannels(userId, channels).catch((e) =>
       console.error('Failed to save channels', e)
     )
-  }, [channels, userId])
+  }, [channels, userId, isLoaded, isMigrating])
 
   // Auto-save playlists metadata (local storage)
   useEffect(() => {
-    if (!userId || Object.keys(playlists).length === 0) return
+    if (
+      !isLoaded ||
+      !userId ||
+      isMigrating ||
+      Object.keys(playlists).length === 0
+    )
+      return
     Storage.savePlaylists(userId, playlists).catch((e) =>
       console.error('Failed to save playlists', e)
     )
-  }, [playlists, userId])
+  }, [playlists, userId, isLoaded, isMigrating])
 
   // Communication with content script / background
   useEffect(() => {
@@ -414,8 +422,17 @@ export const ZenProvider = ({ children }) => {
         if (!gaiaId) return false
         const prev = userIdRef.current
         if (!prev || prev !== gaiaId) {
+          const switched = Boolean(
+            prev && !prev.startsWith('local_') && prev !== gaiaId
+          )
+          userIdRef.current = gaiaId
           setUserId(gaiaId)
-          return Boolean(prev && !prev.startsWith('local_') && prev !== gaiaId)
+          if (switched) {
+            setLoadedUserId(null)
+            setChannelStructure(EMPTY_STRUCTURE())
+            setPlaylistStructure(EMPTY_STRUCTURE())
+          }
+          return switched
         }
         return false
       }
@@ -423,6 +440,9 @@ export const ZenProvider = ({ children }) => {
       if (request.action === 'CHANNELS_UPDATED') {
         const discovered = request.channels || {}
         const accountSwitched = maybeSwitchUserId(request.gaiaId)
+        if (accountSwitched) {
+          setPlaylists({})
+        }
         setChannels((prev) => {
           if (accountSwitched || Object.keys(prev).length === 0) {
             return discovered
@@ -441,6 +461,9 @@ export const ZenProvider = ({ children }) => {
       } else if (request.action === 'PLAYLISTS_UPDATED') {
         const discovered = request.playlists || {}
         const accountSwitched = maybeSwitchUserId(request.gaiaId)
+        if (accountSwitched) {
+          setChannels({})
+        }
         setPlaylists((prev) => {
           if (accountSwitched || Object.keys(prev).length === 0) {
             return discovered
@@ -495,40 +518,39 @@ export const ZenProvider = ({ children }) => {
     }
     chrome.storage.onChanged.addListener(handleStorageChange)
 
-    const syncWithTabUrl = (url) => {
-      if (typeof url !== 'string') return
-      if (!url.includes('youtube.com/feed/subscriptions')) {
-        setActiveFeedFolderId((prev) => {
-          if (prev) {
-            Storage.saveFeedFilter(userId, null).catch(() => {})
-          }
-          return null
+    const clearFilterIfNoSubscriptionsTab = async () => {
+      try {
+        const subTabs = await chrome.tabs?.query?.({
+          url: '*://*.youtube.com/feed/subscriptions*',
         })
+        if (Array.isArray(subTabs) && subTabs.length > 0) {
+          return
+        }
+      } catch (_e) {
+        return
       }
+      setActiveFeedFolderId((prev) => {
+        if (prev) {
+          Storage.saveFeedFilter(userId, null).catch(() => {})
+        }
+        return null
+      })
     }
 
     const handleTabUpdated = (_tabId, changeInfo, tab) => {
       if (!tab?.active) return
-      const nextUrl = changeInfo?.url || tab?.url
-      if (nextUrl) syncWithTabUrl(nextUrl)
-    }
-
-    const handleTabActivated = async (activeInfo) => {
-      try {
-        const tab = await chrome.tabs?.get?.(activeInfo.tabId)
-        if (tab?.url) syncWithTabUrl(tab.url)
-      } catch (_e) {
-        // Ignore tab lookup errors
+      // Only react on actual URL navigations, never intermediate loading/title updates
+      if (typeof changeInfo?.url !== 'string') return
+      if (!changeInfo.url.includes('youtube.com/feed/subscriptions')) {
+        clearFilterIfNoSubscriptionsTab()
       }
     }
 
     chrome.tabs?.onUpdated?.addListener?.(handleTabUpdated)
-    chrome.tabs?.onActivated?.addListener?.(handleTabActivated)
 
     return () => {
       chrome.storage.onChanged.removeListener(handleStorageChange)
       chrome.tabs?.onUpdated?.removeListener?.(handleTabUpdated)
-      chrome.tabs?.onActivated?.removeListener?.(handleTabActivated)
     }
   }, [userId])
 

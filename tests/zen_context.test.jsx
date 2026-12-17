@@ -316,4 +316,110 @@ describe('ZenContext & useFolderStructure Integration', () => {
     confirmSpy.mockRestore()
     alertSpy.mockRestore()
   })
+
+  it('does not leak Account 1 playlists into Account 2 storage on account switch (Regression: Bug #1)', async () => {
+    Storage.getPlaylists.mockImplementation(async (uid) => {
+      if (uid === 'GAIA_USER_1') {
+        return { PL_A1: { id: 'PL_A1', name: 'Account 1 Playlist' } }
+      }
+      return {}
+    })
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(Object.keys(latestZen.playlists)).toEqual(['PL_A1'])
+    })
+
+    Storage.savePlaylists.mockClear()
+
+    // Switch to Account 2 via CHANNELS_UPDATED
+    act(() => {
+      messageListener({
+        action: 'CHANNELS_UPDATED',
+        gaiaId: 'GAIA_USER_2',
+        channels: {
+          UC_B1: { id: 'UC_B1', name: 'Account 2 Channel' },
+        },
+      })
+    })
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(Object.keys(latestZen.channels)).toEqual(['UC_B1'])
+    })
+
+    // Account 1 playlists must NEVER be saved under Account 2 or remain in state
+    expect(Object.keys(latestZen.playlists)).toEqual([])
+    const leakedCalls = Storage.savePlaylists.mock.calls.filter(
+      ([uid, pls]) => uid === 'GAIA_USER_2' && pls && pls.PL_A1
+    )
+    expect(leakedCalls).toHaveLength(0)
+  })
+
+  it('preserves active feed filter during loading events and while a subscriptions tab stays open (Regression: Bug #5)', async () => {
+    let tabUpdatedListener = null
+    chrome.storage.onChanged = {
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }
+    chrome.tabs.onUpdated = {
+      addListener: vi.fn((fn) => {
+        tabUpdatedListener = fn
+      }),
+      removeListener: vi.fn(),
+    }
+
+    chrome.tabs.query.mockImplementation(async (q) => {
+      if (q?.url?.includes('subscriptions')) {
+        return [{ id: 2, url: 'https://www.youtube.com/feed/subscriptions' }]
+      }
+      return [{ id: 1, url: 'https://www.youtube.com/' }]
+    })
+    vi.spyOn(Storage, 'getFeedFilter').mockResolvedValue('f_tech')
+    const saveFeedFilterSpy = vi
+      .spyOn(Storage, 'saveFeedFilter')
+      .mockResolvedValue(undefined)
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(latestZen.activeFeedFolderId).toBe('f_tech')
+      expect(tabUpdatedListener).toBeTypeOf('function')
+    })
+
+    saveFeedFilterSpy.mockClear()
+
+    // 1. Intermediate loading event without changeInfo.url must NOT clear filter
+    await act(async () => {
+      tabUpdatedListener(
+        1,
+        { status: 'loading' },
+        { active: true, url: 'https://www.youtube.com/watch?v=old' }
+      )
+    })
+    expect(latestZen.activeFeedFolderId).toBe('f_tech')
+    expect(saveFeedFilterSpy).not.toHaveBeenCalled()
+
+    // 2. Navigating another tab to /watch while /feed/subscriptions tab is still open must NOT clear filter
+    await act(async () => {
+      tabUpdatedListener(
+        1,
+        { url: 'https://www.youtube.com/watch?v=new' },
+        { active: true, url: 'https://www.youtube.com/watch?v=new' }
+      )
+    })
+    expect(latestZen.activeFeedFolderId).toBe('f_tech')
+    expect(saveFeedFilterSpy).not.toHaveBeenCalled()
+  })
 })

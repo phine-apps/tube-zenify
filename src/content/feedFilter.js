@@ -1315,28 +1315,42 @@ export function renderFilteredFeedGrid({
     bar.insertAdjacentElement('afterend', view)
   }
 
-  // Only reset grid cards if the active folder changed
+  // Reset grid cards if the active folder changed
   if (grid.dataset.folderId !== activeFolderId) {
     grid.dataset.folderId = activeFolderId
     grid.textContent = ''
   }
 
-  // Append only newly revealed videos that aren't already rendered
-  const renderedIds = new Set()
-  grid.querySelectorAll('.tz-video-card').forEach((el) => {
-    if (el.dataset.videoId) renderedIds.add(el.dataset.videoId)
+  // Deduplicate desired videos while preserving sorted order
+  const desiredVideos = []
+  const desiredIds = new Set()
+  for (const video of videos) {
+    if (!video?.videoId || desiredIds.has(video.videoId)) continue
+    desiredIds.add(video.videoId)
+    desiredVideos.push(video)
+  }
+
+  // Index existing cards and remove any cards no longer in the desired list
+  const existingCards = new Map()
+  Array.from(grid.querySelectorAll('.tz-video-card')).forEach((el) => {
+    const vid = el.dataset.videoId
+    if (!vid || !desiredIds.has(vid) || existingCards.has(vid)) {
+      el.remove()
+    } else {
+      existingCards.set(vid, el)
+    }
   })
 
-  const frag = doc.createDocumentFragment()
-  let appended = 0
-  for (const video of videos) {
-    if (!video?.videoId || renderedIds.has(video.videoId)) continue
-    renderedIds.add(video.videoId)
-    frag.appendChild(createVideoCardElement(doc, video, channelsMap))
-    appended++
-  }
-  if (appended > 0) {
-    grid.appendChild(frag)
+  // Reconcile DOM order in place, reusing existing card elements without redrawing them
+  for (let i = 0; i < desiredVideos.length; i++) {
+    const video = desiredVideos[i]
+    const card =
+      existingCards.get(video.videoId) ||
+      createVideoCardElement(doc, video, channelsMap)
+    const currentAtIndex = grid.children[i] || null
+    if (currentAtIndex !== card) {
+      grid.insertBefore(card, currentAtIndex)
+    }
   }
 
   // Update footer state cleanly
@@ -1957,19 +1971,53 @@ export function createSubscriptionsFeedController({
     })
 
     if (chrome?.storage?.onChanged) {
-      chrome.storage.onChanged.addListener((changes, areaName) => {
+      chrome.storage.onChanged.addListener(async (changes, areaName) => {
+        if (areaName !== 'sync' && areaName !== 'local') return
         const keys = Object.keys(changes || {})
-        const relevant = keys.some(
+        const foldersChanged = keys.some(
           (k) =>
             k.includes(STORAGE_KEYS.FOLDERS_META) ||
             k.includes(STORAGE_KEYS.FOLDERS_V2) ||
             k.includes(STORAGE_KEYS.FOLDERS) ||
-            k.includes(STORAGE_KEYS.CHANNELS) ||
-            k.includes(STORAGE_KEYS.FEED_FILTER) ||
             k === 'zen_last_user_id'
         )
-        if (relevant && (areaName === 'sync' || areaName === 'local')) {
+        const channelsChanged = keys.some((k) =>
+          k.includes(STORAGE_KEYS.CHANNELS)
+        )
+        const feedFilterKey = keys.find((k) =>
+          k.includes(STORAGE_KEYS.FEED_FILTER)
+        )
+
+        if (foldersChanged) {
           refreshAll()
+          return
+        }
+
+        if (feedFilterKey && areaName === 'local') {
+          const rawNext = changes[feedFilterKey]?.newValue
+          const nextFolderId =
+            typeof rawNext === 'string' && rawNext ? rawNext : null
+          // Skip redundant reload if this controller already applied the same folder
+          if (nextFolderId !== activeFolderId) {
+            activeFolderId = nextFolderId
+            scanToken++
+            isLoading = false
+            if (activeFolderId && isSubscriptionsPage()) {
+              loadFolderFeed({ reset: true })
+            } else {
+              renderUI()
+            }
+          }
+        }
+
+        if (channelsChanged && areaName === 'local' && activeUserId) {
+          try {
+            const nextChannels = await Storage.getChannels(activeUserId)
+            channelsMap = nextChannels || {}
+            renderUI()
+          } catch (_e) {
+            // Ignore channel cache refresh errors
+          }
         }
       })
     }

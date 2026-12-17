@@ -488,4 +488,158 @@ describe('Subscriptions Feed Filter', () => {
     })
     expect(document.getElementById('tube-zenify-filtered-view')).toBeNull()
   })
+
+  it('reconciles card order and removes stale cards from removed channels without redrawing kept cards (Regression: Bug #3)', () => {
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML = `
+      <ytd-browse page-subtype="subscriptions">
+        <ytd-rich-grid-renderer></ytd-rich-grid-renderer>
+      </ytd-browse>
+    `
+
+    const bar = renderFeedFilterBar({
+      doc: document,
+      folders: [
+        {
+          id: 'f1',
+          name: 'Tech',
+          label: 'Tech',
+          icon: '',
+          color: 'blue',
+          depth: 0,
+          channelCount: 2,
+        },
+      ],
+      activeFolderId: 'f1',
+      stats: { total: 2, visible: 2, hidden: 0 },
+      isLoading: false,
+      hasMore: false,
+    })
+
+    const v1 = { videoId: 'VID_NEWEST', title: 'Newest', channelId: 'UC_2' }
+    const v2 = { videoId: 'VID_MID', title: 'Middle', channelId: 'UC_1' }
+    const v3 = { videoId: 'VID_REMOVED', title: 'Removed', channelId: 'UC_OLD' }
+
+    // Initial render: [VID_MID, VID_REMOVED]
+    renderFilteredFeedGrid({
+      doc: document,
+      bar,
+      activeFolderId: 'f1',
+      videos: [v2, v3],
+      isLoading: false,
+      hasMore: true,
+    })
+
+    const midCardRef = document.querySelector('[data-video-id="VID_MID"]')
+    expect(midCardRef).toBeTruthy()
+
+    // Update: newer video inserted at index 0, VID_REMOVED dropped
+    renderFilteredFeedGrid({
+      doc: document,
+      bar,
+      activeFolderId: 'f1',
+      videos: [v1, v2],
+      isLoading: false,
+      hasMore: false,
+    })
+
+    const cards = Array.from(document.querySelectorAll('.tz-video-card'))
+    expect(cards.map((c) => c.dataset.videoId)).toEqual([
+      'VID_NEWEST',
+      'VID_MID',
+    ])
+    // Existing kept card DOM node must be reused without redraw
+    expect(cards[1]).toBe(midCardRef)
+    expect(document.querySelector('[data-video-id="VID_REMOVED"]')).toBeNull()
+  })
+
+  it('does not double-fetch on self-written FEED_FILTER or reset pagination on CHANNELS storage change (Regression: Bug #6)', async () => {
+    const { createSubscriptionsFeedController } =
+      await import('../src/content/feedFilter')
+    const { Storage } = await import('../src/utils/storage')
+
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML = `
+      <ytd-browse page-subtype="subscriptions">
+        <ytd-rich-grid-renderer></ytd-rich-grid-renderer>
+      </ytd-browse>
+    `
+
+    let storageChangedListener = null
+    chrome.runtime.id = 'test-ext-id'
+    chrome.storage.onChanged = {
+      addListener: vi.fn((fn) => {
+        storageChangedListener = fn
+      }),
+      removeListener: vi.fn(),
+    }
+    chrome.storage.local.get.mockResolvedValue({ zen_last_user_id: 'GAIA_1' })
+
+    vi.spyOn(Storage, 'getFolders').mockResolvedValue({
+      root: [
+        {
+          id: 'f1',
+          type: 'folder',
+          name: 'Tech',
+          children: ['UC_1'],
+        },
+      ],
+      uncategorized: [],
+    })
+    vi.spyOn(Storage, 'getChannels').mockResolvedValue({
+      UC_1: { id: 'UC_1', name: 'Channel One', icon: 'https://yt/1.jpg' },
+    })
+    vi.spyOn(Storage, 'getFeedFilter').mockResolvedValue('f1')
+
+    const entriesXml = Array.from(
+      { length: 30 },
+      (_, i) => `
+      <entry>
+        <yt:videoId>VID_${i}</yt:videoId>
+        <yt:channelId>UC_1</yt:channelId>
+        <title>Video ${i}</title>
+        <published>2026-12-${String(30 - i).padStart(2, '0')}T10:00:00+00:00</published>
+        <author><name>Channel One</name></author>
+      </entry>`
+    ).join('')
+    const rssXml = `<?xml version="1.0" encoding="UTF-8"?><feed xmlns:yt="urn:yt">${entriesXml}</feed>`
+
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      text: async () => rssXml,
+    })
+
+    const controller = createSubscriptionsFeedController({
+      fetchImpl: mockFetch,
+    })
+    controller.start()
+
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('.tz-video-card').length).toBe(24)
+    })
+
+    // Click "Load more" to reveal all 30 videos
+    const loadMoreBtn = document.querySelector('.tz-footer-load-btn')
+    expect(loadMoreBtn).toBeTruthy()
+    loadMoreBtn.click()
+    expect(document.querySelectorAll('.tz-video-card').length).toBe(30)
+
+    const fetchCountBefore = mockFetch.mock.calls.length
+
+    // 1. Same FEED_FILTER echoed back via storage.onChanged must NOT reset or refetch
+    await storageChangedListener(
+      { GAIA_1_zen_feed_filter: { newValue: 'f1' } },
+      'local'
+    )
+    expect(document.querySelectorAll('.tz-video-card').length).toBe(30)
+    expect(mockFetch.mock.calls.length).toBe(fetchCountBefore)
+
+    // 2. CHANNELS metadata update via storage.onChanged must NOT reset pagination back to 24
+    await storageChangedListener(
+      { GAIA_1_zen_channels: { newValue: {} } },
+      'local'
+    )
+    expect(document.querySelectorAll('.tz-video-card').length).toBe(30)
+    expect(mockFetch.mock.calls.length).toBe(fetchCountBefore)
+  })
 })
