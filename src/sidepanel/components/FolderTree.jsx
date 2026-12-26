@@ -76,7 +76,13 @@ const FolderTree = () => {
     () =>
       folderStructure.uncategorized
         .map((item) => (typeof item === 'string' ? item : item.id))
-        .filter((id) => Boolean(items[id])),
+        .filter((id) =>
+          Boolean(
+            items &&
+            id != null &&
+            Object.prototype.hasOwnProperty.call(items, id)
+          )
+        ),
     [folderStructure.uncategorized, items]
   )
 

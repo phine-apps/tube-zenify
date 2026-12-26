@@ -80,7 +80,21 @@ async function getShardedFolders(
     }
   }
 
-  const firstChunkKey = getScopedKey(userId, `${v2KeyName}_0`)
+  const chunkPrefix = getScopedKey(userId, `${v2KeyName}_`)
+  const allSync = await chrome.storage.sync.get(null)
+  if (allSync && typeof allSync === 'object') {
+    const orphanKey = Object.keys(allSync).find(
+      (k) => k.startsWith(chunkPrefix) && typeof allSync[k] === 'string'
+    )
+    if (orphanKey) {
+      console.error('Orphan sharded folder chunk found without metadata', {
+        orphanKey,
+      })
+      return createReadErrorStructure('missing_meta')
+    }
+  }
+
+  const firstChunkKey = `${chunkPrefix}0`
   const firstChunkResult = await chrome.storage.sync.get(firstChunkKey)
   if (typeof firstChunkResult?.[firstChunkKey] === 'string') {
     console.error('Orphan sharded folder chunk found without metadata', {
@@ -136,7 +150,38 @@ function splitStringByByteLimit(str, maxBytes = MAX_CHUNK_SIZE) {
   return chunks
 }
 
-async function saveShardedFolders(userId, folders, metaKeyName, v2KeyName) {
+const DEFAULT_KEY_OVERHEAD_BYTES = 48
+const META_ENTRY_OVERHEAD_BYTES = 128
+
+function measureSyncStorageObjectBytes(storageObj) {
+  let total = 0
+  for (const [key, value] of Object.entries(storageObj)) {
+    total +=
+      encoder.encode(key).length + encoder.encode(JSON.stringify(value)).length
+  }
+  return total
+}
+
+function estimateShardedSyncBytes(data) {
+  const dataString = JSON.stringify(data)
+  if (typeof dataString !== 'string') return 0
+  const maxChunkBytes = Math.min(MAX_CHUNK_SIZE, 6500)
+  const chunks = splitStringByByteLimit(dataString, maxChunkBytes)
+  let total = META_ENTRY_OVERHEAD_BYTES
+  for (const chunk of chunks) {
+    total +=
+      DEFAULT_KEY_OVERHEAD_BYTES + encoder.encode(JSON.stringify(chunk)).length
+  }
+  return total
+}
+
+async function saveShardedFolders(
+  userId,
+  folders,
+  metaKeyName,
+  v2KeyName,
+  peerMetaKeyName
+) {
   if (!userId) throw new Error('User ID required for storage access')
   if (!folders || typeof folders !== 'object' || Array.isArray(folders)) {
     throw new Error('Invalid folder structure payload')
@@ -147,14 +192,6 @@ async function saveShardedFolders(userId, folders, metaKeyName, v2KeyName) {
   if (typeof dataString !== 'string') {
     throw new Error('Failed to serialize folder structure')
   }
-  const size = new Blob([dataString]).size
-  const warningThreshold = SYNC_LIMIT * 0.8
-
-  if (size > SYNC_LIMIT) {
-    throw new Error(
-      `Data size (${(size / 1024).toFixed(1)}KB) exceeds sync storage limit (${SYNC_LIMIT / 1024}KB).`
-    )
-  }
 
   // Reserve room for key name + JSON quotes so each item stays well under 8192 bytes
   const maxChunkBytes = Math.min(MAX_CHUNK_SIZE, 6500)
@@ -163,7 +200,7 @@ async function saveShardedFolders(userId, folders, metaKeyName, v2KeyName) {
   const storageObj = {
     [metaKey]: {
       chunks: chunks.length,
-      size,
+      size: 0,
       updatedAt: Date.now(),
     },
   }
@@ -173,8 +210,28 @@ async function saveShardedFolders(userId, folders, metaKeyName, v2KeyName) {
     storageObj[key] = chunk
   })
 
-  const metaResult = await chrome.storage.sync.get(metaKey)
-  const oldMeta = metaResult[metaKey]
+  const size = measureSyncStorageObjectBytes(storageObj)
+  storageObj[metaKey].size = size
+  const warningThreshold = SYNC_LIMIT * 0.8
+
+  const keysToFetch = peerMetaKeyName
+    ? [metaKey, getScopedKey(userId, peerMetaKeyName)]
+    : [metaKey]
+  const metaResult = await chrome.storage.sync.get(keysToFetch)
+  const oldMeta = metaResult?.[metaKey]
+  const peerMeta = peerMetaKeyName
+    ? metaResult?.[getScopedKey(userId, peerMetaKeyName)]
+    : null
+  const peerSize =
+    typeof peerMeta?.size === 'number' && Number.isFinite(peerMeta.size)
+      ? peerMeta.size
+      : 0
+
+  if (size + peerSize > SYNC_LIMIT) {
+    throw new Error(
+      `Data size (${((size + peerSize) / 1024).toFixed(1)}KB) exceeds sync storage limit (${SYNC_LIMIT / 1024}KB).`
+    )
+  }
 
   // Write new chunks + metadata FIRST so a quota/network error never deletes old data
   await chrome.storage.sync.set(storageObj)
@@ -194,7 +251,7 @@ async function saveShardedFolders(userId, folders, metaKeyName, v2KeyName) {
   return {
     saved: true,
     size,
-    warning: size > warningThreshold,
+    warning: size + peerSize > warningThreshold,
   }
 }
 
@@ -251,12 +308,12 @@ export const Storage = {
   },
 
   /**
-   * Calculate approximate size of data in bytes
+   * Calculate actual sharded chrome.storage.sync byte footprint (including JSON escaping and key overhead)
    * @param {any} data
    * @returns {number} Size in bytes
    */
   calculateSize(data) {
-    return new Blob([JSON.stringify(data)]).size
+    return estimateShardedSyncBytes(data)
   },
 
   /**
@@ -270,7 +327,8 @@ export const Storage = {
       userId,
       folders,
       STORAGE_KEYS.FOLDERS_META,
-      STORAGE_KEYS.FOLDERS_V2
+      STORAGE_KEYS.FOLDERS_V2,
+      STORAGE_KEYS.PLAYLIST_FOLDERS_META
     )
   },
 
@@ -285,7 +343,8 @@ export const Storage = {
       userId,
       folders,
       STORAGE_KEYS.PLAYLIST_FOLDERS_META,
-      STORAGE_KEYS.PLAYLIST_FOLDERS_V2
+      STORAGE_KEYS.PLAYLIST_FOLDERS_V2,
+      STORAGE_KEYS.FOLDERS_META
     )
   },
 

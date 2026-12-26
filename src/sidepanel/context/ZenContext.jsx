@@ -643,18 +643,33 @@ export const ZenProvider = ({ children }) => {
 
     const handleTabUpdated = (_tabId, changeInfo, tab) => {
       if (!tab?.active) return
-      // Only react on actual URL navigations, never intermediate loading/title updates
-      if (typeof changeInfo?.url !== 'string') return
-      if (!changeInfo.url.includes('youtube.com/feed/subscriptions')) {
+      if (typeof changeInfo?.url === 'string') {
+        if (!changeInfo.url.includes('youtube.com/feed/subscriptions')) {
+          clearFilterIfNoSubscriptionsTab()
+        }
+        return
+      }
+      // When navigating away from YouTube, host_permissions redact changeInfo.url/tab.url.
+      // Re-check subscriptions tabs once navigation completes.
+      if (
+        changeInfo?.status === 'complete' &&
+        (!tab.url || !tab.url.includes('youtube.com/feed/subscriptions'))
+      ) {
         clearFilterIfNoSubscriptionsTab()
       }
     }
 
+    const handleTabRemoved = () => {
+      clearFilterIfNoSubscriptionsTab()
+    }
+
     chrome.tabs?.onUpdated?.addListener?.(handleTabUpdated)
+    chrome.tabs?.onRemoved?.addListener?.(handleTabRemoved)
 
     return () => {
       chrome.storage.onChanged.removeListener(handleStorageChange)
       chrome.tabs?.onUpdated?.removeListener?.(handleTabUpdated)
+      chrome.tabs?.onRemoved?.removeListener?.(handleTabRemoved)
     }
   }, [userId])
 
@@ -809,88 +824,106 @@ export const ZenProvider = ({ children }) => {
     URL.revokeObjectURL(url)
   }, [channelStructure, playlistStructure])
 
-  const importSettings = useCallback((jsonString) => {
-    try {
-      if (jsonString.length > 10 * 1024 * 1024) {
-        throw new Error('Import file is too large (max 10MB)')
-      }
-
-      const parsed = JSON.parse(jsonString)
-      if (!parsed || typeof parsed !== 'object') {
-        throw new Error('Invalid structure: must be an object')
-      }
-
-      // v2 format: { channels, playlists }
-      const hasV2Channels =
-        Object.prototype.hasOwnProperty.call(parsed, 'channels') &&
-        parsed.channels !== undefined
-      const hasV2Playlists =
-        Object.prototype.hasOwnProperty.call(parsed, 'playlists') &&
-        parsed.playlists !== undefined
-      if (hasV2Channels || hasV2Playlists) {
-        let totalSize = 0
-        if (hasV2Channels) {
-          validateFolderStructure(parsed.channels)
-          totalSize += Storage.calculateSize(parsed.channels)
+  const importSettings = useCallback(
+    (jsonString) => {
+      try {
+        if (jsonString.length > 10 * 1024 * 1024) {
+          throw new Error('Import file is too large (max 10MB)')
         }
-        if (hasV2Playlists) {
-          validateFolderStructure(parsed.playlists)
-          totalSize += Storage.calculateSize(parsed.playlists)
+
+        const parsed = JSON.parse(jsonString)
+        if (!parsed || typeof parsed !== 'object') {
+          throw new Error('Invalid structure: must be an object')
         }
-        if (totalSize > SYNC_LIMIT) {
+
+        // v2 format: { channels, playlists }
+        const hasV2Channels =
+          Object.prototype.hasOwnProperty.call(parsed, 'channels') &&
+          parsed.channels !== undefined
+        const hasV2Playlists =
+          Object.prototype.hasOwnProperty.call(parsed, 'playlists') &&
+          parsed.playlists !== undefined
+        if (hasV2Channels || hasV2Playlists) {
+          let totalSize = 0
+          if (hasV2Channels) {
+            validateFolderStructure(parsed.channels)
+            totalSize += Storage.calculateSize(parsed.channels)
+          } else {
+            totalSize += Storage.calculateSize(channelStructure)
+          }
+          if (hasV2Playlists) {
+            validateFolderStructure(parsed.playlists)
+            totalSize += Storage.calculateSize(parsed.playlists)
+          } else {
+            totalSize += Storage.calculateSize(playlistStructure)
+          }
+          if (totalSize > SYNC_LIMIT) {
+            throw new Error(
+              `Combined import data size (${(totalSize / 1024).toFixed(1)}KB) exceeds sync storage limit (${SYNC_LIMIT / 1024}KB).`
+            )
+          }
+
+          if (
+            confirm(
+              chrome.i18n.getMessage('confirmImportSwaps') ||
+                'Importing will overwrite your current folder structure. Continue?'
+            )
+          ) {
+            if (hasV2Channels) {
+              setChannelStructure({
+                root: parsed.channels.root,
+                uncategorized: parsed.channels.uncategorized || [],
+              })
+              setAutoSavePaused((prev) => ({ ...prev, channels: false }))
+            }
+            if (hasV2Playlists) {
+              setPlaylistStructure({
+                root: parsed.playlists.root,
+                uncategorized: parsed.playlists.uncategorized || [],
+              })
+              setAutoSavePaused((prev) => ({ ...prev, playlists: false }))
+            }
+            alert(
+              chrome.i18n.getMessage('importSuccess') || 'Import successful!'
+            )
+          }
+          return
+        }
+
+        // Legacy v1 format: { root, uncategorized } (channels only)
+        validateFolderStructure(parsed)
+        if (
+          Storage.calculateSize(parsed) +
+            Storage.calculateSize(playlistStructure) >
+          SYNC_LIMIT
+        ) {
           throw new Error(
-            `Combined import data size (${(totalSize / 1024).toFixed(1)}KB) exceeds sync storage limit (${SYNC_LIMIT / 1024}KB).`
+            `Combined import data size exceeds sync storage limit (${SYNC_LIMIT / 1024}KB).`
           )
         }
-
         if (
           confirm(
             chrome.i18n.getMessage('confirmImportSwaps') ||
               'Importing will overwrite your current folder structure. Continue?'
           )
         ) {
-          if (hasV2Channels) {
-            setChannelStructure({
-              root: parsed.channels.root,
-              uncategorized: parsed.channels.uncategorized || [],
-            })
-            setAutoSavePaused((prev) => ({ ...prev, channels: false }))
-          }
-          if (hasV2Playlists) {
-            setPlaylistStructure({
-              root: parsed.playlists.root,
-              uncategorized: parsed.playlists.uncategorized || [],
-            })
-            setAutoSavePaused((prev) => ({ ...prev, playlists: false }))
-          }
+          setChannelStructure({
+            root: parsed.root,
+            uncategorized: parsed.uncategorized || [],
+          })
+          setAutoSavePaused((prev) => ({ ...prev, channels: false }))
           alert(chrome.i18n.getMessage('importSuccess') || 'Import successful!')
         }
-        return
-      }
-
-      // Legacy v1 format: { root, uncategorized } (channels only)
-      validateFolderStructure(parsed)
-      if (
-        confirm(
-          chrome.i18n.getMessage('confirmImportSwaps') ||
-            'Importing will overwrite your current folder structure. Continue?'
+      } catch (e) {
+        console.error('Import failed', e)
+        alert(
+          (chrome.i18n.getMessage('importFailed') || 'Import failed: ') +
+            e.message
         )
-      ) {
-        setChannelStructure({
-          root: parsed.root,
-          uncategorized: parsed.uncategorized || [],
-        })
-        setAutoSavePaused((prev) => ({ ...prev, channels: false }))
-        alert(chrome.i18n.getMessage('importSuccess') || 'Import successful!')
       }
-    } catch (e) {
-      console.error('Import failed', e)
-      alert(
-        (chrome.i18n.getMessage('importFailed') || 'Import failed: ') +
-          e.message
-      )
-    }
-  }, [])
+    },
+    [channelStructure, playlistStructure]
+  )
 
   const filteredStructure = useMemo(
     () =>

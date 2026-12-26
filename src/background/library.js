@@ -105,16 +105,43 @@ export function parseYtInitialData(html) {
   return null
 }
 
+const FORBIDDEN_OBJECT_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
+  'isPrototypeOf',
+  'propertyIsEnumerable',
+  'toLocaleString',
+])
+
+const API_KEY_RE = /^[A-Za-z0-9_-]{1,128}$/
+
+/**
+ * Validates a YouTube InnerTube API key to prevent URL query/path injection.
+ * @param {unknown} rawKey
+ * @returns {string}
+ */
+export function sanitizeApiKey(rawKey) {
+  if (typeof rawKey !== 'string') return ''
+  const trimmed = rawKey.trim()
+  return API_KEY_RE.test(trimmed) ? trimmed : ''
+}
+
 /**
  * Normalizes a YouTube playlist ID or VL-prefixed browseId.
- * Returns null for system lists (WL, LL, etc.) or non-playlist IDs.
+ * Returns null for system lists (WL, LL, etc.), prototype keys, or non-playlist IDs.
  * @param {string} rawId
  * @returns {string|null}
  */
 export const normalizePlaylistId = (rawId) => {
   if (!rawId || typeof rawId !== 'string') return null
   const id = rawId.startsWith('VL') ? rawId.slice(2) : rawId
-  if (!id || SYSTEM_PLAYLIST_IDS.has(id)) return null
+  if (!id || SYSTEM_PLAYLIST_IDS.has(id) || FORBIDDEN_OBJECT_KEYS.has(id)) {
+    return null
+  }
   if (id.startsWith('FE') || id.startsWith('UC') || id.startsWith('SP')) {
     return null
   }
@@ -458,7 +485,12 @@ export const findPlaylistsAndContinuation = (
 
   const extracted = extractPlaylistFromObject(obj)
   if (extracted) {
-    const existing = results.playlists[extracted.id]
+    const existing = Object.prototype.hasOwnProperty.call(
+      results.playlists,
+      extracted.id
+    )
+      ? results.playlists[extracted.id]
+      : undefined
     results.playlists[extracted.id] = {
       ...extracted,
       icon: extracted.icon || existing?.icon || '',
@@ -551,11 +583,13 @@ export async function fetchSidebarGuideRaw(
   sapisid,
   accountMeta = {}
 ) {
+  const safeKey = sanitizeApiKey(apiKey)
+  if (!safeKey) return null
   try {
     const sanitizedContext = buildSanitizedContext(context)
     const authHeaders = await buildYouTubeAuthHeaders(sapisid, accountMeta)
     const res = await fetch(
-      `https://www.youtube.com/youtubei/v1/guide?key=${apiKey}`,
+      `https://www.youtube.com/youtubei/v1/guide?key=${encodeURIComponent(safeKey)}`,
       {
         method: 'POST',
         headers: {
@@ -651,6 +685,7 @@ export async function fetchPlaylistsPipeline({
       ...authHeaders,
     }
     const sanitizedContext = context ? buildSanitizedContext(context) : null
+    const safeKey = sanitizeApiKey(apiKey)
 
     // Step 1: Load /feed/playlists HTML
     const feedUrl =
@@ -671,11 +706,11 @@ export async function fetchPlaylistsPipeline({
     }
 
     // Step 2: Query FEplaylist_aggregation / FElibrary via InnerTube if initial HTML yielded nothing
-    if (Object.keys(allPlaylists).length === 0 && apiKey && sanitizedContext) {
+    if (Object.keys(allPlaylists).length === 0 && safeKey && sanitizedContext) {
       for (const browseId of ['FEplaylist_aggregation', 'FElibrary']) {
         try {
           const res = await fetch(
-            `https://www.youtube.com/youtubei/v1/browse?key=${apiKey}`,
+            `https://www.youtube.com/youtubei/v1/browse?key=${encodeURIComponent(safeKey)}`,
             {
               method: 'POST',
               headers: browseHeaders,
@@ -715,12 +750,12 @@ export async function fetchPlaylistsPipeline({
     while (
       continuationToken &&
       pageCount < maxPages &&
-      apiKey &&
+      safeKey &&
       sanitizedContext
     ) {
       pageCount++
       const res = await fetch(
-        `https://www.youtube.com/youtubei/v1/browse?key=${apiKey}`,
+        `https://www.youtube.com/youtubei/v1/browse?key=${encodeURIComponent(safeKey)}`,
         {
           method: 'POST',
           headers: browseHeaders,

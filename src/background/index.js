@@ -5,7 +5,54 @@ import {
   buildYouTubeAuthHeaders,
   buildSanitizedContext,
   parseYtInitialData,
+  sanitizeApiKey,
 } from './library.js'
+
+function persistSessionSapisid(sapisid) {
+  if (!sapisid || typeof sapisid !== 'string') return
+  try {
+    const p = chrome.storage?.session?.set?.({ yt_sapisid: sapisid })
+    if (p && typeof p.catch === 'function') p.catch(() => {})
+  } catch (_e) {
+    // Ignore if session storage is unavailable
+  }
+}
+
+async function getSessionSapisid() {
+  try {
+    const res = await chrome.storage?.session?.get?.('yt_sapisid')
+    return typeof res?.yt_sapisid === 'string' ? res.yt_sapisid : ''
+  } catch (_e) {
+    return ''
+  }
+}
+
+function clearCachedCredentials(done) {
+  try {
+    const p = chrome.storage?.session?.remove?.('yt_sapisid')
+    if (p && typeof p.catch === 'function') p.catch(() => {})
+  } catch (_e) {
+    // Ignore
+  }
+
+  let finished = false
+  const finish = () => {
+    if (finished) return
+    finished = true
+    done()
+  }
+
+  try {
+    const maybePromise = chrome.storage.local.remove('yt_credentials')
+    if (maybePromise && typeof maybePromise.then === 'function') {
+      maybePromise.then(finish, finish)
+    } else {
+      finish()
+    }
+  } catch (_e) {
+    finish()
+  }
+}
 
 function safeSendRuntimeMessage(payload) {
   try {
@@ -33,6 +80,7 @@ async function fetchChannelsFromFeed(
   let continuationToken = null
 
   try {
+    const safeKey = sanitizeApiKey(apiKey)
     const authHeaders = await buildYouTubeAuthHeaders(sapisid, accountMeta)
     const sanitizedContext = context ? buildSanitizedContext(context) : context
 
@@ -61,10 +109,10 @@ async function fetchChannelsFromFeed(
     let pageCount = 1
     const maxPages = 20
 
-    while (continuationToken && pageCount < maxPages && apiKey) {
+    while (continuationToken && pageCount < maxPages && safeKey) {
       pageCount++
       const res = await fetch(
-        `https://www.youtube.com/youtubei/v1/browse?key=${apiKey}`,
+        `https://www.youtube.com/youtubei/v1/browse?key=${encodeURIComponent(safeKey)}`,
         {
           method: 'POST',
           headers: {
@@ -89,10 +137,10 @@ async function fetchChannelsFromFeed(
     }
 
     // Step 3: Augment with Guide Data (for accurate Status) regardless of feed failure
-    if (apiKey) {
+    if (safeKey) {
       try {
         const guideChannels = await fetchSidebarGuide(
-          apiKey,
+          safeKey,
           context,
           clientVersion,
           sapisid,
@@ -160,7 +208,10 @@ chrome.sidePanel
 
 // Handle fetch requests from content script and sidepanel orchestration
 chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
+  if (!request || typeof request !== 'object') return false
+
   if (request.action === 'FETCH_CHANNELS_BACKEND') {
+    persistSessionSapisid(request.sapisid)
     fetchChannelsFromFeed(
       request.apiKey,
       request.context,
@@ -182,6 +233,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
   }
 
   if (request.action === 'FETCH_PLAYLISTS_BACKEND') {
+    persistSessionSapisid(request.sapisid)
     fetchPlaylistsFromFeed(
       request.apiKey,
       request.context,
@@ -210,9 +262,11 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     safeSendRuntimeMessage({ action: 'SET_CONNECTING' })
 
     const runCachedFetch = () => {
-      chrome.storage.local.get(['yt_credentials'], (result) => {
-        const creds = result.yt_credentials
+      chrome.storage.local.get(['yt_credentials'], async (result) => {
+        const creds = result?.yt_credentials
         if (creds && creds.apiKey && creds.context && creds.gaiaId) {
+          const sessionSapisid =
+            (await getSessionSapisid()) || creds.sapisid || ''
           const accountMeta = {
             sessionIndex: creds.sessionIndex,
             delegatedSessionId: creds.delegatedSessionId,
@@ -223,7 +277,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
             creds.apiKey,
             creds.context,
             creds.clientVersion,
-            creds.sapisid,
+            sessionSapisid,
             accountMeta
           )
             .then((channels) => {
@@ -250,7 +304,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
             creds.apiKey,
             creds.context,
             creds.clientVersion,
-            creds.sapisid,
+            sessionSapisid,
             accountMeta
           )
             .then((playlists) => {
@@ -270,103 +324,105 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
       })
     }
 
-    if (isClearAndScrape) {
-      chrome.storage.local.remove('yt_credentials')
-    } else {
-      // 1. Proactive Background Fetch (using cached credentials bound to a GAIA ID)
-      runCachedFetch()
-    }
-
     // 2. Tab-based Scrape/Fetch (prefer active/non-watch tab; never force-reload user tabs)
-    chrome.tabs.query({ url: '*://*.youtube.com/*' }, (tabs) => {
-      if (tabs.length > 0) {
-        const orderedTabs = [...tabs].sort((a, b) => {
-          if (a.active !== b.active) return a.active ? -1 : 1
-          const aWatch = a.url?.includes('/watch') ? 1 : 0
-          const bWatch = b.url?.includes('/watch') ? 1 : 0
-          return aWatch - bWatch
-        })
+    const runTabScrape = () =>
+      chrome.tabs.query({ url: '*://*.youtube.com/*' }, (tabs) => {
+        if (tabs.length > 0) {
+          const orderedTabs = [...tabs].sort((a, b) => {
+            if (a.active !== b.active) return a.active ? -1 : 1
+            const aWatch = a.url?.includes('/watch') ? 1 : 0
+            const bWatch = b.url?.includes('/watch') ? 1 : 0
+            return aWatch - bWatch
+          })
 
-        const tryTab = (index) => {
-          if (index >= orderedTabs.length) {
-            // All open YouTube tabs failed to respond (e.g. content script orphaned after extension reload).
-            // Reload only a single non-watch tab (or the first tab) so the content script can re-inject.
-            const reloadCandidate =
-              orderedTabs.find((t) => !t.url?.includes('/watch')) ||
-              orderedTabs[0]
-            if (reloadCandidate?.id) {
-              chrome.tabs.reload(reloadCandidate.id)
+          const tryTab = (index) => {
+            if (index >= orderedTabs.length) {
+              // All open YouTube tabs failed to respond (e.g. content script orphaned after extension reload).
+              // Reload only a single non-watch tab (or the first tab) so the content script can re-inject.
+              const reloadCandidate =
+                orderedTabs.find((t) => !t.url?.includes('/watch')) ||
+                orderedTabs[0]
+              if (reloadCandidate?.id) {
+                chrome.tabs.reload(reloadCandidate.id)
+              }
+              return
             }
-            return
-          }
-          const tab = orderedTabs[index]
-          chrome.tabs.sendMessage(
-            tab.id,
-            { action: 'GET_CHANNELS' },
-            (response) => {
-              if (chrome.runtime.lastError) {
-                console.warn('TubeZenify: Target tab not responding', tab.id)
-                tryTab(index + 1)
-                return
-              }
-              if (!response) {
+            const tab = orderedTabs[index]
+            chrome.tabs.sendMessage(
+              tab.id,
+              { action: 'GET_CHANNELS' },
+              (response) => {
+                if (chrome.runtime.lastError) {
+                  console.warn('TubeZenify: Target tab not responding', tab.id)
+                  tryTab(index + 1)
+                  return
+                }
+                if (!response) {
+                  safeSendRuntimeMessage({
+                    action: 'CONNECTION_ERROR',
+                    error:
+                      chrome.i18n?.getMessage?.('statusConnectionFailed') ||
+                      'Connection failed',
+                    isLoginRequired: false,
+                  })
+                  return
+                }
+                if (response.error) {
+                  safeSendRuntimeMessage({
+                    action: 'CONNECTION_ERROR',
+                    error: response.error,
+                    isLoginRequired: false,
+                  })
+                  return
+                }
+                if (response.isLoggedIn === false) {
+                  safeSendRuntimeMessage({
+                    action: 'CONNECTION_ERROR',
+                    error:
+                      chrome.i18n?.getMessage?.('statusLoginRequired') ||
+                      'Login to YouTube required.',
+                    isLoginRequired: true,
+                  })
+                  return
+                }
                 safeSendRuntimeMessage({
-                  action: 'CONNECTION_ERROR',
-                  error:
-                    chrome.i18n?.getMessage?.('statusConnectionFailed') ||
-                    'Connection failed',
-                  isLoginRequired: false,
-                })
-                return
-              }
-              if (response.error) {
-                safeSendRuntimeMessage({
-                  action: 'CONNECTION_ERROR',
-                  error: response.error,
-                  isLoginRequired: false,
-                })
-                return
-              }
-              if (response.isLoggedIn === false) {
-                safeSendRuntimeMessage({
-                  action: 'CONNECTION_ERROR',
-                  error:
-                    chrome.i18n?.getMessage?.('statusLoginRequired') ||
-                    'Login to YouTube required.',
-                  isLoginRequired: true,
-                })
-                return
-              }
-              safeSendRuntimeMessage({
-                action: 'CHANNELS_UPDATED',
-                channels: response.channels || {},
-                isLoggedIn: response.isLoggedIn,
-                gaiaId: response.gaiaId,
-                source: 'tab',
-              })
-              if (
-                response.playlists &&
-                Object.keys(response.playlists).length > 0
-              ) {
-                safeSendRuntimeMessage({
-                  action: 'PLAYLISTS_UPDATED',
-                  playlists: response.playlists,
+                  action: 'CHANNELS_UPDATED',
+                  channels: response.channels || {},
+                  isLoggedIn: response.isLoggedIn,
                   gaiaId: response.gaiaId,
                   source: 'tab',
                 })
+                if (
+                  response.playlists &&
+                  Object.keys(response.playlists).length > 0
+                ) {
+                  safeSendRuntimeMessage({
+                    action: 'PLAYLISTS_UPDATED',
+                    playlists: response.playlists,
+                    gaiaId: response.gaiaId,
+                    source: 'tab',
+                  })
+                }
               }
-            }
-          )
-        }
+            )
+          }
 
-        tryTab(0)
-      } else {
-        // No YouTube tab found. Open it so we can fetch channels.
-        chrome.tabs.create({
-          url: 'https://www.youtube.com/feed/subscriptions',
-        })
-      }
-    })
+          tryTab(0)
+        } else {
+          // No YouTube tab found. Open it so we can fetch channels.
+          chrome.tabs.create({
+            url: 'https://www.youtube.com/feed/subscriptions',
+          })
+        }
+      })
+
+    if (isClearAndScrape) {
+      clearCachedCredentials(runTabScrape)
+    } else {
+      // 1. Proactive Background Fetch (using cached credentials bound to a GAIA ID)
+      runCachedFetch()
+      runTabScrape()
+    }
     return false
   }
 })

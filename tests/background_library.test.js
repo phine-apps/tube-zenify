@@ -8,6 +8,7 @@ import {
   findPlaylistsAndContinuation,
   normalizePlaylistId,
   parseYtInitialData,
+  sanitizeApiKey,
 } from '../src/background/library'
 
 // Mock global fetch
@@ -550,6 +551,44 @@ describe('Background Library', () => {
         </script>
       `
       expect(parseYtInitialData(html)).toEqual({ items: ['ok'] })
+    })
+
+    it('rejects malformed apiKey injection strings and skips fetch', async () => {
+      expect(sanitizeApiKey('AIzaSyValid_Key-123')).toBe('AIzaSyValid_Key-123')
+      expect(sanitizeApiKey('key&alt=json')).toBe('')
+      expect(sanitizeApiKey('../evil')).toBe('')
+      expect(sanitizeApiKey('key with space')).toBe('')
+      expect(sanitizeApiKey('')).toBe('')
+
+      const res = await fetchSidebarGuide('key&injected=1', {}, '1.0')
+      expect(res).toEqual({})
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('rejects prototype keys in normalizePlaylistId and findPlaylistsAndContinuation', () => {
+      expect(normalizePlaylistId('constructor')).toBeNull()
+      expect(normalizePlaylistId('__proto__')).toBeNull()
+      expect(normalizePlaylistId('toString')).toBeNull()
+      expect(normalizePlaylistId('VLconstructor')).toBeNull()
+
+      const data = {
+        items: [
+          {
+            gridPlaylistRenderer: {
+              playlistId: 'constructor',
+              title: { simpleText: 'Evil Playlist' },
+            },
+          },
+          {
+            gridPlaylistRenderer: {
+              playlistId: '__proto__',
+              title: { simpleText: 'Evil Proto' },
+            },
+          },
+        ],
+      }
+      const result = findPlaylistsAndContinuation(data)
+      expect(Object.keys(result.playlists)).toEqual([])
     })
   })
 })

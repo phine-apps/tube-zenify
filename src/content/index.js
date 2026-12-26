@@ -1,6 +1,9 @@
 import { Identity, extractBalancedJsonObject } from '../utils/identity.js'
 import { SYSTEM_PLAYLIST_IDS } from '../utils/constants.js'
-import { fetchPlaylistsPipeline } from '../background/library.js'
+import {
+  fetchPlaylistsPipeline,
+  sanitizeApiKey,
+} from '../background/library.js'
 import { createSubscriptionsFeedController } from './feedFilter.js'
 
 const feedController = createSubscriptionsFeedController({
@@ -261,7 +264,7 @@ export async function resolveYoutubeCredentials() {
       }
     : extractYouTubeConfig()
 
-  let apiKey = ytcfg?.apiKey || domConfig.apiKey
+  let apiKey = sanitizeApiKey(ytcfg?.apiKey) || sanitizeApiKey(domConfig.apiKey)
   let context =
     ytcfg?.context && Object.keys(ytcfg.context).length > 0
       ? ytcfg.context
@@ -277,12 +280,12 @@ export async function resolveYoutubeCredentials() {
 
   const isWatchPage = window.location.pathname.startsWith('/watch')
   if (apiKey && Object.keys(context).length > 0 && !isWatchPage) {
+    // Never persist SAPISID session cookies to disk (chrome.storage.local)
     chrome.storage.local.set({
       yt_credentials: {
         apiKey,
         context,
         clientVersion,
-        sapisid,
         sessionIndex,
         delegatedSessionId,
         visitorData,
@@ -299,20 +302,15 @@ export async function resolveYoutubeCredentials() {
     try {
       const cached = await chrome.storage.local.get('yt_credentials')
       const cachedCreds = cached?.yt_credentials
+      const cachedApiKey = sanitizeApiKey(cachedCreds?.apiKey)
       const isSameAccount =
         !currentGaiaId ||
         !cachedCreds?.gaiaId ||
         cachedCreds.gaiaId === currentGaiaId
-      if (
-        cachedCreds &&
-        cachedCreds.apiKey &&
-        cachedCreds.context &&
-        isSameAccount
-      ) {
-        apiKey = cachedCreds.apiKey
+      if (cachedCreds && cachedApiKey && cachedCreds.context && isSameAccount) {
+        apiKey = cachedApiKey
         context = cachedCreds.context
         clientVersion = cachedCreds.clientVersion
-        sapisid = sapisid || cachedCreds.sapisid || ''
         if (sessionIndex === undefined) {
           sessionIndex = cachedCreds.sessionIndex
         }
@@ -439,6 +437,8 @@ export async function fetchPlaylistsFromFeed(preResolvedCreds) {
   return {}
 }
 
+const FORBIDDEN_IDS = new Set(['__proto__', 'prototype'])
+
 // Helper to merge channels from multiple sources
 export function mergeChannels(fetched, scraped) {
   const merged = { ...fetched }
@@ -460,6 +460,13 @@ export function mergeChannels(fetched, scraped) {
       ? scraped
       : Object.values(scraped)
     scrapedList.forEach((scrapedChannel) => {
+      if (
+        !scrapedChannel?.id ||
+        typeof scrapedChannel.id !== 'string' ||
+        FORBIDDEN_IDS.has(scrapedChannel.id)
+      ) {
+        return
+      }
       const normalizedName = scrapedChannel.name
         ?.toLowerCase()
         .replace(/\s+/g, ' ')
@@ -506,7 +513,14 @@ export function mergePlaylists(fetched, scraped) {
 
   const scrapedList = Array.isArray(scraped) ? scraped : Object.values(scraped)
   scrapedList.forEach((item) => {
-    if (!item?.id || SYSTEM_PLAYLIST_IDS.has(item.id)) return
+    if (
+      !item?.id ||
+      typeof item.id !== 'string' ||
+      SYSTEM_PLAYLIST_IDS.has(item.id) ||
+      FORBIDDEN_IDS.has(item.id)
+    ) {
+      return
+    }
     if (Object.prototype.hasOwnProperty.call(merged, item.id)) {
       merged[item.id] = {
         ...merged[item.id],

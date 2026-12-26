@@ -5,6 +5,7 @@ import { sanitizeYouTubeUrl } from '../utils/navigation.js'
 import {
   buildSanitizedContext,
   buildYouTubeAuthHeaders,
+  sanitizeApiKey,
 } from '../background/library.js'
 
 const FILTER_BAR_ID = 'tube-zenify-feed-filter-bar'
@@ -778,7 +779,8 @@ export async function fetchSubscriptionsPage({
   continuation = null,
   fetchImpl = fetch,
 }) {
-  if (!creds?.apiKey || !creds?.context) {
+  const safeKey = sanitizeApiKey(creds?.apiKey)
+  if (!safeKey || !creds?.context) {
     throw new Error('Missing YouTube API credentials')
   }
 
@@ -794,7 +796,7 @@ export async function fetchSubscriptionsPage({
     : { context: sanitizedContext, browseId: 'FEsubscriptions' }
 
   const res = await fetchImpl(
-    `https://www.youtube.com/youtubei/v1/browse?key=${creds.apiKey}`,
+    `https://www.youtube.com/youtubei/v1/browse?key=${encodeURIComponent(safeKey)}`,
     {
       method: 'POST',
       headers: {
@@ -1654,6 +1656,7 @@ export function createSubscriptionsFeedController({
   let activeFolderId = null
   let mountObserver = null
   let mountTimer = null
+  let syncRefreshTimer = null
 
   // Per-channel RSS cache: channelId -> { videos, ts }
   const channelRssCache = new Map()
@@ -2058,7 +2061,10 @@ export function createSubscriptionsFeedController({
               k.startsWith(folderV2Prefix)
           )
           if (foldersChanged) {
-            refreshAll()
+            clearTimeout(syncRefreshTimer)
+            syncRefreshTimer = setTimeout(() => {
+              refreshAll()
+            }, 150)
           }
           return
         }

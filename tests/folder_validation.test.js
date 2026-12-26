@@ -87,4 +87,61 @@ describe('validateFolderStructure', () => {
       })
     ).toThrow()
   })
+
+  it('rejects prototype-polluting node IDs, root-level leaves, and duplicate IDs', () => {
+    // Prototype-polluting IDs
+    for (const forbidden of ['toString', 'constructor', '__proto__']) {
+      expect(() =>
+        validateFolderStructure({
+          root: [
+            { id: 'f_1', type: 'folder', name: 'Safe', children: [forbidden] },
+          ],
+          uncategorized: [],
+        })
+      ).toThrow(/reserved key/)
+
+      expect(() =>
+        validateFolderStructure({
+          root: [
+            { id: forbidden, type: 'folder', name: 'Bad Folder', children: [] },
+          ],
+          uncategorized: [],
+        })
+      ).toThrow(/reserved key/)
+    }
+
+    // Leaf nodes directly under root
+    expect(() =>
+      validateFolderStructure({
+        root: ['UC_vanished_channel'],
+        uncategorized: [],
+      })
+    ).toThrow(/root/)
+
+    expect(() =>
+      validateFolderStructure({
+        root: [{ id: 'UC_vanished_obj', type: 'channel' }],
+        uncategorized: [],
+      })
+    ).toThrow(/root/)
+
+    // Duplicate folder IDs
+    expect(() =>
+      validateFolderStructure({
+        root: [
+          { id: 'f_dup', type: 'folder', name: 'First', children: [] },
+          { id: 'f_dup', type: 'folder', name: 'Second', children: [] },
+        ],
+        uncategorized: [],
+      })
+    ).toThrow(/duplicate/i)
+
+    // Duplicate item IDs across folders / uncategorized
+    expect(() =>
+      validateFolderStructure({
+        root: [{ id: 'f_a', type: 'folder', name: 'A', children: ['UC_DUP'] }],
+        uncategorized: ['UC_DUP'],
+      })
+    ).toThrow(/duplicate/i)
+  })
 })

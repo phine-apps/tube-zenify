@@ -17,7 +17,10 @@ const ChannelItem = ({
   onToggleSelect,
 }) => {
   const { items, activeTab, moveItem, openChannelTab } = useZen()
-  const itemData = items[id]
+  const itemData =
+    items && Object.prototype.hasOwnProperty.call(items, id)
+      ? items[id]
+      : undefined
   const dropRef = React.useRef(null)
   const [dropPosition, setDropPosition] = useState(null) // 'before' | 'after' | null
   const [failedIconUrl, setFailedIconUrl] = useState(null)

@@ -727,4 +727,82 @@ describe('ZenContext & useFolderStructure Integration', () => {
     expect(latestZen.channels.UC_B1?.name).toBe('Account 2 Live Channel')
     expect(latestZen.channels.UC_A1).toBeUndefined()
   })
+
+  it('clears activeFeedFolderId on non-YouTube navigation (redacted URL) and when subscriptions tab is closed', async () => {
+    let tabUpdatedListener = null
+    let tabRemovedListener = null
+    chrome.storage.onChanged = {
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }
+    chrome.tabs.onUpdated = {
+      addListener: vi.fn((fn) => {
+        tabUpdatedListener = fn
+      }),
+      removeListener: vi.fn(),
+    }
+    chrome.tabs.onRemoved = {
+      addListener: vi.fn((fn) => {
+        tabRemovedListener = fn
+      }),
+      removeListener: vi.fn(),
+    }
+
+    let hasSubsTab = true
+    chrome.tabs.query.mockImplementation(async (q) => {
+      if (q?.url?.includes('subscriptions')) {
+        return hasSubsTab
+          ? [{ id: 2, url: 'https://www.youtube.com/feed/subscriptions' }]
+          : []
+      }
+      return [{ id: 1, url: 'https://www.youtube.com/' }]
+    })
+    vi.spyOn(Storage, 'getFeedFilter').mockResolvedValue('f_tech')
+    const saveFeedFilterSpy = vi
+      .spyOn(Storage, 'saveFeedFilter')
+      .mockResolvedValue(undefined)
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(latestZen.activeFeedFolderId).toBe('f_tech')
+      expect(tabUpdatedListener).toBeTypeOf('function')
+      expect(tabRemovedListener).toBeTypeOf('function')
+    })
+
+    // 1. Active tab navigates to non-YouTube URL (Chrome redacts changeInfo.url & tab.url)
+    hasSubsTab = false
+    saveFeedFilterSpy.mockClear()
+    await act(async () => {
+      tabUpdatedListener(2, { status: 'complete' }, { active: true })
+    })
+    await waitFor(() => {
+      expect(latestZen.activeFeedFolderId).toBeNull()
+    })
+    expect(saveFeedFilterSpy).toHaveBeenCalledWith('GAIA_USER_1', null)
+
+    // 2. Re-activate filter, then close the subscriptions tab -> onRemoved clears filter
+    hasSubsTab = true
+    act(() => {
+      latestZen.openFolderFeed('f_tech')
+    })
+    await waitFor(() => {
+      expect(latestZen.activeFeedFolderId).toBe('f_tech')
+    })
+
+    hasSubsTab = false
+    saveFeedFilterSpy.mockClear()
+    await act(async () => {
+      tabRemovedListener(2)
+    })
+    await waitFor(() => {
+      expect(latestZen.activeFeedFolderId).toBeNull()
+    })
+    expect(saveFeedFilterSpy).toHaveBeenCalledWith('GAIA_USER_1', null)
+  })
 })
