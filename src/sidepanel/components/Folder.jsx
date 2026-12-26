@@ -45,14 +45,18 @@ const Folder = ({ folder }) => {
 
   const hasLiveChannel = useMemo(() => {
     if (activeTab !== 'channels') return false
+    const getOwnItem = (id) =>
+      items && id != null && Object.prototype.hasOwnProperty.call(items, id)
+        ? items[id]
+        : undefined
     const checkLive = (nodes) => {
       if (!nodes || !Array.isArray(nodes)) return false
       return nodes.some((node) => {
         if (typeof node === 'string') {
-          return items[node]?.isLive
+          return getOwnItem(node)?.isLive
         }
         if (node.type === 'channel') {
-          return items[node.id]?.isLive
+          return getOwnItem(node.id)?.isLive
         }
         if (node.type === 'folder') {
           return checkLive(node.children)
@@ -65,15 +69,19 @@ const Folder = ({ folder }) => {
 
   const hasNewContent = useMemo(() => {
     if (activeTab !== 'channels') return false
+    const getOwnItem = (id) =>
+      items && id != null && Object.prototype.hasOwnProperty.call(items, id)
+        ? items[id]
+        : undefined
     const checkNew = (nodes) => {
       if (!nodes || !Array.isArray(nodes)) return false
       return nodes.some((node) => {
         if (typeof node === 'string') {
-          const ch = items[node]
+          const ch = getOwnItem(node)
           return ch?.hasNewContent && !ch?.isLive
         }
         if (node.type === 'channel') {
-          const ch = items[node.id]
+          const ch = getOwnItem(node.id)
           return ch?.hasNewContent && !ch?.isLive
         }
         if (node.type === 'folder') {
@@ -87,16 +95,20 @@ const Folder = ({ folder }) => {
 
   const itemCount = useMemo(() => {
     const foundIds = new Set()
+    const getOwnItem = (id) =>
+      items && id != null && Object.prototype.hasOwnProperty.call(items, id)
+        ? items[id]
+        : undefined
 
     const collectIds = (nodes) => {
       if (!nodes || !Array.isArray(nodes)) return
       nodes.forEach((node) => {
         if (typeof node === 'string') {
-          if (items[node]) {
+          if (getOwnItem(node)) {
             foundIds.add(node)
           }
         } else if (isLeafNode(node)) {
-          if (items[node.id]) {
+          if (getOwnItem(node.id)) {
             foundIds.add(node.id)
           }
         } else if (node.type === 'folder') {

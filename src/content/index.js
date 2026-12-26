@@ -1,6 +1,9 @@
 import { Identity, extractBalancedJsonObject } from '../utils/identity.js'
 import { SYSTEM_PLAYLIST_IDS } from '../utils/constants.js'
-import { fetchPlaylistsPipeline } from '../background/library.js'
+import {
+  fetchPlaylistsPipeline,
+  sanitizeApiKey,
+} from '../background/library.js'
 import { createSubscriptionsFeedController } from './feedFilter.js'
 
 const feedController = createSubscriptionsFeedController({
@@ -219,11 +222,18 @@ function extractYouTubeConfig() {
       text.includes('INNERTUBE_CONTEXT')
     ) {
       const startKey = '"INNERTUBE_CONTEXT":'
-      const startIdx = text.indexOf(startKey)
-      if (startIdx !== -1) {
-        const afterKey = text.substring(startIdx + startKey.length).trim()
+      let searchFrom = 0
+      while (searchFrom < text.length) {
+        const startIdx = text.indexOf(startKey, searchFrom)
+        if (startIdx === -1) break
+        const valueStart = startIdx + startKey.length
+        const afterKey = text.substring(valueStart).trim()
         const parsed = extractBalancedJsonObject(afterKey)
-        if (parsed) context = parsed
+        if (parsed && Object.keys(parsed).length > 0) {
+          context = parsed
+          break
+        }
+        searchFrom = valueStart
       }
     }
 
@@ -254,7 +264,7 @@ export async function resolveYoutubeCredentials() {
       }
     : extractYouTubeConfig()
 
-  let apiKey = ytcfg?.apiKey || domConfig.apiKey
+  let apiKey = sanitizeApiKey(ytcfg?.apiKey) || sanitizeApiKey(domConfig.apiKey)
   let context =
     ytcfg?.context && Object.keys(ytcfg.context).length > 0
       ? ytcfg.context
@@ -270,12 +280,12 @@ export async function resolveYoutubeCredentials() {
 
   const isWatchPage = window.location.pathname.startsWith('/watch')
   if (apiKey && Object.keys(context).length > 0 && !isWatchPage) {
+    // Never persist SAPISID session cookies to disk (chrome.storage.local)
     chrome.storage.local.set({
       yt_credentials: {
         apiKey,
         context,
         clientVersion,
-        sapisid,
         sessionIndex,
         delegatedSessionId,
         visitorData,
@@ -292,20 +302,15 @@ export async function resolveYoutubeCredentials() {
     try {
       const cached = await chrome.storage.local.get('yt_credentials')
       const cachedCreds = cached?.yt_credentials
+      const cachedApiKey = sanitizeApiKey(cachedCreds?.apiKey)
       const isSameAccount =
         !currentGaiaId ||
         !cachedCreds?.gaiaId ||
         cachedCreds.gaiaId === currentGaiaId
-      if (
-        cachedCreds &&
-        cachedCreds.apiKey &&
-        cachedCreds.context &&
-        isSameAccount
-      ) {
-        apiKey = cachedCreds.apiKey
+      if (cachedCreds && cachedApiKey && cachedCreds.context && isSameAccount) {
+        apiKey = cachedApiKey
         context = cachedCreds.context
         clientVersion = cachedCreds.clientVersion
-        sapisid = sapisid || cachedCreds.sapisid || ''
         if (sessionIndex === undefined) {
           sessionIndex = cachedCreds.sessionIndex
         }
@@ -432,10 +437,14 @@ export async function fetchPlaylistsFromFeed(preResolvedCreds) {
   return {}
 }
 
+const FORBIDDEN_IDS = new Set(['__proto__', 'prototype'])
+
 // Helper to merge channels from multiple sources
 export function mergeChannels(fetched, scraped) {
   const merged = { ...fetched }
-  const nameToId = {}
+  const nameToId = Object.create(null)
+  const hasOwn = (obj, key) =>
+    key != null && Object.prototype.hasOwnProperty.call(obj, key)
 
   // 1. Map names to IDs from the most reliable source (API/Fetched)
   Object.values(fetched).forEach((ch) => {
@@ -451,15 +460,24 @@ export function mergeChannels(fetched, scraped) {
       ? scraped
       : Object.values(scraped)
     scrapedList.forEach((scrapedChannel) => {
+      if (
+        !scrapedChannel?.id ||
+        typeof scrapedChannel.id !== 'string' ||
+        FORBIDDEN_IDS.has(scrapedChannel.id)
+      ) {
+        return
+      }
       const normalizedName = scrapedChannel.name
         ?.toLowerCase()
         .replace(/\s+/g, ' ')
         .trim()
-      const canonicalId = merged[scrapedChannel.id]
+      const canonicalId = hasOwn(merged, scrapedChannel.id)
         ? scrapedChannel.id
-        : nameToId[normalizedName]
+        : normalizedName
+          ? nameToId[normalizedName]
+          : undefined
 
-      if (canonicalId && merged[canonicalId]) {
+      if (canonicalId && hasOwn(merged, canonicalId)) {
         // Update existing
         merged[canonicalId] = {
           ...merged[canonicalId],
@@ -478,7 +496,7 @@ export function mergeChannels(fetched, scraped) {
             scrapedChannel.url ||
             `https://www.youtube.com/channel/${scrapedChannel.id}`,
         }
-        if (scrapedChannel.name) {
+        if (normalizedName) {
           nameToId[normalizedName] = scrapedChannel.id
         }
       }
@@ -495,8 +513,15 @@ export function mergePlaylists(fetched, scraped) {
 
   const scrapedList = Array.isArray(scraped) ? scraped : Object.values(scraped)
   scrapedList.forEach((item) => {
-    if (!item?.id || SYSTEM_PLAYLIST_IDS.has(item.id)) return
-    if (merged[item.id]) {
+    if (
+      !item?.id ||
+      typeof item.id !== 'string' ||
+      SYSTEM_PLAYLIST_IDS.has(item.id) ||
+      FORBIDDEN_IDS.has(item.id)
+    ) {
+      return
+    }
+    if (Object.prototype.hasOwnProperty.call(merged, item.id)) {
       merged[item.id] = {
         ...merged[item.id],
         name: item.name || merged[item.id].name,

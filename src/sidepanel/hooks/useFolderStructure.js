@@ -2,13 +2,25 @@ import { useCallback, useEffect } from 'react'
 import { SYNC_LIMIT } from '../../utils/constants'
 import { Storage } from '../../utils/storage'
 
+const FORBIDDEN_NODE_IDS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
+  'isPrototypeOf',
+  'propertyIsEnumerable',
+  'toLocaleString',
+])
+
 /**
  * Validates a folder tree structure ({ root, uncategorized }).
  * Throws an Error if invalid.
  * @param {object} parsed
  */
 export function validateFolderStructure(parsed) {
-  if (!parsed || typeof parsed !== 'object') {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('Invalid structure: must be an object')
   }
 
@@ -24,15 +36,36 @@ export function validateFolderStructure(parsed) {
   }
 
   const MAX_DEPTH = 50
-  const validateNode = (node, depth = 0) => {
+  const seenFolderIds = new Set()
+  const seenItemIds = new Set()
+
+  const assertValidId = (id, label, seenSet) => {
+    if (!id || typeof id !== 'string' || !id.trim()) {
+      throw new Error(`Invalid ${label}: missing or invalid id`)
+    }
+    const trimmed = id.trim()
+    if (id.length > 200) {
+      throw new Error(`Invalid ${label} ID: too long`)
+    }
+    if (FORBIDDEN_NODE_IDS.has(trimmed)) {
+      throw new Error(`Invalid ${label}: "${trimmed}" is a reserved key`)
+    }
+    if (seenSet.has(trimmed)) {
+      throw new Error(`Invalid ${label}: duplicate id "${trimmed}"`)
+    }
+    seenSet.add(trimmed)
+  }
+
+  const validateNode = (node, depth = 0, { allowFolders, allowLeaves }) => {
     if (depth > MAX_DEPTH) {
       throw new Error(`Structure too deep (max ${MAX_DEPTH} levels)`)
     }
 
     if (typeof node === 'string') {
-      if (node.length > 200) {
-        throw new Error('Invalid item ID: too long')
+      if (!allowLeaves) {
+        throw new Error('Invalid structure: root may only contain folders')
       }
+      assertValidId(node, 'item', seenItemIds)
       return
     }
 
@@ -41,17 +74,21 @@ export function validateFolderStructure(parsed) {
     }
 
     if (node.type === 'channel' || node.type === 'playlist') {
-      if (!node.id || typeof node.id !== 'string') {
-        throw new Error(`Invalid ${node.type}: missing or invalid id`)
+      if (!allowLeaves) {
+        throw new Error('Invalid structure: root may only contain folders')
       }
-      if (node.id.length > 200) {
-        throw new Error(`Invalid ${node.type} ID: too long`)
-      }
+      assertValidId(node.id, node.type, seenItemIds)
     } else if (node.type === 'folder') {
-      if (!node.id || typeof node.id !== 'string') {
-        throw new Error('Invalid folder: missing or invalid id')
+      if (!allowFolders) {
+        throw new Error(
+          'Invalid structure: folders are not allowed in uncategorized'
+        )
       }
-      if (!node.name || typeof node.name !== 'string') {
+      assertValidId(node.id, 'folder', seenFolderIds)
+      if (node.id.trim() === 'root') {
+        throw new Error('Invalid folder: "root" is a reserved id')
+      }
+      if (!node.name || typeof node.name !== 'string' || !node.name.trim()) {
         throw new Error('Invalid folder: missing or invalid name')
       }
       if (node.name.length > 200) {
@@ -69,23 +106,32 @@ export function validateFolderStructure(parsed) {
       ) {
         throw new Error('Invalid folder icon')
       }
-      if (node.children) {
+      if (node.children !== undefined) {
         if (!Array.isArray(node.children)) {
           throw new Error('Invalid folder: children must be an array')
         }
         if (node.children.length > 10000) {
           throw new Error('Invalid folder: too many children (max 10000)')
         }
-        node.children.forEach((child) => validateNode(child, depth + 1))
+        node.children.forEach((child) =>
+          validateNode(child, depth + 1, {
+            allowFolders: true,
+            allowLeaves: true,
+          })
+        )
       }
     } else {
       throw new Error(`Invalid node type: ${node.type}`)
     }
   }
 
-  parsed.root.forEach((node) => validateNode(node))
+  parsed.root.forEach((node) =>
+    validateNode(node, 0, { allowFolders: true, allowLeaves: false })
+  )
   if (parsed.uncategorized) {
-    parsed.uncategorized.forEach((node) => validateNode(node))
+    parsed.uncategorized.forEach((node) =>
+      validateNode(node, 0, { allowFolders: false, allowLeaves: true })
+    )
   }
 
   const size = Storage.calculateSize(parsed)
@@ -624,12 +670,14 @@ export const useFolderStructure = (
         const existingUncatIds = new Set(
           prev.uncategorized.map((u) => (typeof u === 'string' ? u : u.id))
         )
-        const newUncategorized = [
-          ...prev.uncategorized,
-          ...recoveredIds
-            .filter((id) => !existingUncatIds.has(id))
-            .map((id) => ({ id, type: itemType })),
-        ]
+        const uniqueRecovered = []
+        for (const id of recoveredIds) {
+          if (!existingUncatIds.has(id)) {
+            existingUncatIds.add(id)
+            uniqueRecovered.push({ id, type: itemType })
+          }
+        }
+        const newUncategorized = [...prev.uncategorized, ...uniqueRecovered]
 
         return {
           root: newRoot,

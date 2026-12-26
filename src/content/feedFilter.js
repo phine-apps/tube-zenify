@@ -1,9 +1,11 @@
 import { Identity } from '../utils/identity.js'
-import { Storage } from '../utils/storage.js'
+import { Storage, isStorageReadError } from '../utils/storage.js'
 import { STORAGE_KEYS } from '../utils/constants.js'
+import { sanitizeYouTubeUrl } from '../utils/navigation.js'
 import {
   buildSanitizedContext,
   buildYouTubeAuthHeaders,
+  sanitizeApiKey,
 } from '../background/library.js'
 
 const FILTER_BAR_ID = 'tube-zenify-feed-filter-bar'
@@ -63,10 +65,27 @@ function extractText(field) {
   return ''
 }
 
+function hasControlChars(str) {
+  for (let i = 0; i < str.length; i++) {
+    const code = str.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f) return true
+  }
+  return false
+}
+
+function getOwnChannel(channelsMap, id) {
+  if (!channelsMap || !id || typeof id !== 'string') return null
+  return Object.prototype.hasOwnProperty.call(channelsMap, id)
+    ? channelsMap[id]
+    : null
+}
+
 function normalizeHttpsUrl(url) {
   if (!url || typeof url !== 'string') return ''
-  if (url.startsWith('//')) return `https:${url}`
-  return url.startsWith('https://') || url.startsWith('http://') ? url : ''
+  const trimmed = url.trim()
+  if (!trimmed || hasControlChars(trimmed)) return ''
+  if (trimmed.startsWith('//')) return `https:${trimmed}`
+  return trimmed.startsWith('https://') ? trimmed : ''
 }
 
 function extractThumbnailUrl(thumbnailObj) {
@@ -266,7 +285,7 @@ export function buildChannelMatcher(channelIds, channelsMap = {}) {
       ids.add(lowerId)
     }
 
-    const meta = channelsMap[rawId]
+    const meta = getOwnChannel(channelsMap, rawId)
     if (meta) {
       if (meta.url) {
         const parsed = extractIdentifiersFromHref(meta.url)
@@ -299,7 +318,7 @@ export function resolveUcChannelIds(channelIds, channelsMap = {}) {
     if (rawId.startsWith('UC')) {
       ucId = rawId
     } else {
-      const meta = channelsMap[rawId]
+      const meta = getOwnChannel(channelsMap, rawId)
       if (meta?.id?.startsWith('UC')) {
         ucId = meta.id
       } else if (meta?.url) {
@@ -316,8 +335,8 @@ export function resolveUcChannelIds(channelIds, channelsMap = {}) {
 
   // Prioritize live and newly-updated channels so freshest videos arrive first
   ucIds.sort((a, b) => {
-    const metaA = channelsMap[a] || {}
-    const metaB = channelsMap[b] || {}
+    const metaA = getOwnChannel(channelsMap, a) || {}
+    const metaB = getOwnChannel(channelsMap, b) || {}
     const scoreA = (metaA.isLive ? 2 : 0) + (metaA.hasNewContent ? 1 : 0)
     const scoreB = (metaB.isLive ? 2 : 0) + (metaB.hasNewContent ? 1 : 0)
     return scoreB - scoreA
@@ -366,11 +385,19 @@ export function parseChannelRssXml(xmlText, fallbackChannelId = '', locale) {
     const rawHref = linkEl?.getAttribute('href') || ''
     let url = `/watch?v=${videoId}`
     if (rawHref) {
-      try {
-        const parsed = new URL(rawHref)
-        url = `${parsed.pathname}${parsed.search}` || url
-      } catch (_e) {
-        // Keep default watch URL
+      const safeAbsUrl = sanitizeYouTubeUrl(rawHref)
+      if (safeAbsUrl) {
+        try {
+          const parsed = new URL(safeAbsUrl)
+          if (
+            parsed.pathname.startsWith('/') &&
+            !parsed.pathname.startsWith('//')
+          ) {
+            url = `${parsed.pathname}${parsed.search}` || url
+          }
+        } catch (_e) {
+          // Keep default watch URL
+        }
       }
     }
 
@@ -752,7 +779,8 @@ export async function fetchSubscriptionsPage({
   continuation = null,
   fetchImpl = fetch,
 }) {
-  if (!creds?.apiKey || !creds?.context) {
+  const safeKey = sanitizeApiKey(creds?.apiKey)
+  if (!safeKey || !creds?.context) {
     throw new Error('Missing YouTube API credentials')
   }
 
@@ -768,7 +796,7 @@ export async function fetchSubscriptionsPage({
     : { context: sanitizedContext, browseId: 'FEsubscriptions' }
 
   const res = await fetchImpl(
-    `https://www.youtube.com/youtubei/v1/browse?key=${creds.apiKey}`,
+    `https://www.youtube.com/youtubei/v1/browse?key=${encodeURIComponent(safeKey)}`,
     {
       method: 'POST',
       headers: {
@@ -1186,19 +1214,49 @@ function buildFoldersKey(folders) {
     .join(';')
 }
 
+function sanitizeFeedHref(rawUrl, fallback) {
+  if (!rawUrl || typeof rawUrl !== 'string') return fallback
+  const trimmed = rawUrl.trim()
+  if (!trimmed || hasControlChars(trimmed)) return fallback
+  const validated = sanitizeYouTubeUrl(trimmed)
+  if (!validated) return fallback
+  try {
+    const parsed = new URL(validated)
+    if (!parsed.pathname.startsWith('/') || parsed.pathname.startsWith('//')) {
+      return fallback
+    }
+    if (trimmed.startsWith('/')) {
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`
+    }
+  } catch (_e) {
+    return fallback
+  }
+  return validated
+}
+
 function createVideoCardElement(doc, video, channelsMap = {}) {
   const card = doc.createElement('article')
   card.className = 'tz-video-card'
   card.dataset.videoId = video.videoId
 
+  const defaultVideoUrl = `/watch?v=${encodeURIComponent(video.videoId)}`
+  const safeVideoUrl = sanitizeFeedHref(video.url, defaultVideoUrl)
+  const defaultChannelUrl = video.channelId
+    ? video.channelId.startsWith('@')
+      ? `/@${encodeURIComponent(video.channelId.slice(1))}`
+      : `/channel/${encodeURIComponent(video.channelId)}`
+    : '#'
+  const safeChannelUrl = sanitizeFeedHref(video.channelUrl, defaultChannelUrl)
+
   const thumbLink = doc.createElement('a')
   thumbLink.className = 'tz-thumb-link'
-  thumbLink.href = video.url || `/watch?v=${video.videoId}`
+  thumbLink.href = safeVideoUrl
 
   const img = doc.createElement('img')
   img.className = 'tz-thumb-img'
   img.src =
-    video.thumbnail || `https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg`
+    normalizeHttpsUrl(video.thumbnail) ||
+    `https://i.ytimg.com/vi/${encodeURIComponent(video.videoId)}/hqdefault.jpg`
   img.alt = video.title || ''
   img.loading = 'lazy'
   thumbLink.appendChild(img)
@@ -1220,14 +1278,15 @@ function createVideoCardElement(doc, video, channelsMap = {}) {
   const body = doc.createElement('div')
   body.className = 'tz-card-body'
 
-  const fallbackMeta = video.channelId ? channelsMap[video.channelId] : null
-  const avatarUrl = video.channelAvatar || fallbackMeta?.icon || ''
+  const fallbackMeta = getOwnChannel(channelsMap, video.channelId)
+  const avatarUrl =
+    normalizeHttpsUrl(video.channelAvatar) ||
+    normalizeHttpsUrl(fallbackMeta?.icon) ||
+    ''
   if (avatarUrl) {
     const avatarLink = doc.createElement('a')
     avatarLink.className = 'tz-avatar-link'
-    avatarLink.href =
-      video.channelUrl ||
-      (video.channelId ? `/channel/${video.channelId}` : '#')
+    avatarLink.href = safeChannelUrl
     const avatarImg = doc.createElement('img')
     avatarImg.className = 'tz-avatar-img'
     avatarImg.src = avatarUrl
@@ -1242,7 +1301,7 @@ function createVideoCardElement(doc, video, channelsMap = {}) {
 
   const titleLink = doc.createElement('a')
   titleLink.className = 'tz-video-title'
-  titleLink.href = video.url || `/watch?v=${video.videoId}`
+  titleLink.href = safeVideoUrl
   titleLink.title = video.title || ''
   titleLink.textContent = video.title || ''
   meta.appendChild(titleLink)
@@ -1251,9 +1310,7 @@ function createVideoCardElement(doc, video, channelsMap = {}) {
   if (displayChannel) {
     const channelLink = doc.createElement('a')
     channelLink.className = 'tz-channel-name'
-    channelLink.href =
-      video.channelUrl ||
-      (video.channelId ? `/channel/${video.channelId}` : '#')
+    channelLink.href = safeChannelUrl
     channelLink.textContent = displayChannel
     meta.appendChild(channelLink)
   }
@@ -1599,6 +1656,7 @@ export function createSubscriptionsFeedController({
   let activeFolderId = null
   let mountObserver = null
   let mountTimer = null
+  let syncRefreshTimer = null
 
   // Per-channel RSS cache: channelId -> { videos, ts }
   const channelRssCache = new Map()
@@ -1661,7 +1719,9 @@ export function createSubscriptionsFeedController({
         Storage.getChannels(uid),
         Storage.getFeedFilter(uid),
       ])
-      folderStructure = folders || { root: [], uncategorized: [] }
+      if (!isStorageReadError(folders)) {
+        folderStructure = folders || { root: [], uncategorized: [] }
+      }
       channelsMap = channels || {}
       if (isSubscriptionsPage()) {
         activeFolderId = feedFilter || null
@@ -1974,26 +2034,42 @@ export function createSubscriptionsFeedController({
       chrome.storage.onChanged.addListener(async (changes, areaName) => {
         if (areaName !== 'sync' && areaName !== 'local') return
         const keys = Object.keys(changes || {})
-        const foldersChanged = keys.some(
-          (k) =>
-            k.includes(STORAGE_KEYS.FOLDERS_META) ||
-            k.includes(STORAGE_KEYS.FOLDERS_V2) ||
-            k.includes(STORAGE_KEYS.FOLDERS) ||
-            k === 'zen_last_user_id'
-        )
-        const channelsChanged = keys.some((k) =>
-          k.includes(STORAGE_KEYS.CHANNELS)
-        )
-        const feedFilterKey = keys.find((k) =>
-          k.includes(STORAGE_KEYS.FEED_FILTER)
-        )
 
-        if (foldersChanged) {
+        if (
+          areaName === 'local' &&
+          keys.includes('zen_last_user_id') &&
+          (!activeUserId || !Identity.extractGaiaId())
+        ) {
           refreshAll()
           return
         }
 
-        if (feedFilterKey && areaName === 'local') {
+        if (!activeUserId) return
+
+        const prefix = `${activeUserId}_`
+        const folderMetaKey = `${prefix}${STORAGE_KEYS.FOLDERS_META}`
+        const folderV2Prefix = `${prefix}${STORAGE_KEYS.FOLDERS_V2}_`
+        const folderLegacyKey = `${prefix}${STORAGE_KEYS.FOLDERS}`
+        const channelsKey = `${prefix}${STORAGE_KEYS.CHANNELS}`
+        const feedFilterKey = `${prefix}${STORAGE_KEYS.FEED_FILTER}`
+
+        if (areaName === 'sync') {
+          const foldersChanged = keys.some(
+            (k) =>
+              k === folderMetaKey ||
+              k === folderLegacyKey ||
+              k.startsWith(folderV2Prefix)
+          )
+          if (foldersChanged) {
+            clearTimeout(syncRefreshTimer)
+            syncRefreshTimer = setTimeout(() => {
+              refreshAll()
+            }, 150)
+          }
+          return
+        }
+
+        if (Object.prototype.hasOwnProperty.call(changes, feedFilterKey)) {
           const rawNext = changes[feedFilterKey]?.newValue
           const nextFolderId =
             typeof rawNext === 'string' && rawNext ? rawNext : null
@@ -2010,7 +2086,7 @@ export function createSubscriptionsFeedController({
           }
         }
 
-        if (channelsChanged && areaName === 'local' && activeUserId) {
+        if (Object.prototype.hasOwnProperty.call(changes, channelsKey)) {
           try {
             const nextChannels = await Storage.getChannels(activeUserId)
             channelsMap = nextChannels || {}

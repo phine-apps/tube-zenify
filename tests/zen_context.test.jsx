@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, act, waitFor } from '@testing-library/react'
 import { ZenProvider } from '../src/sidepanel/context/ZenContext'
 import { useZen } from '../src/sidepanel/context/useZen'
-import { Storage } from '../src/utils/storage'
+import { Storage, STORAGE_READ_ERROR } from '../src/utils/storage'
 
 function createDeferred() {
   let resolve, reject
@@ -421,5 +421,388 @@ describe('ZenContext & useFolderStructure Integration', () => {
     })
     expect(latestZen.activeFeedFolderId).toBe('f_tech')
     expect(saveFeedFilterSpy).not.toHaveBeenCalled()
+  })
+
+  it('pauses auto-save and skips migration on partial-sync read error until a clean retry succeeds', async () => {
+    localStorage.setItem('tubezenify_local_user_id', 'local_fallback_1')
+
+    const makeReadError = () => {
+      const errStruct = { root: [], uncategorized: [] }
+      Object.defineProperty(errStruct, STORAGE_READ_ERROR, {
+        value: true,
+        enumerable: false,
+      })
+      return errStruct
+    }
+
+    let gaiaReadShouldFail = true
+    Storage.getFolders.mockImplementation(async (uid) => {
+      if (uid === 'local_fallback_1') {
+        return {
+          root: [
+            { id: 'f_local', type: 'folder', name: 'Local', children: [] },
+          ],
+          uncategorized: [],
+        }
+      }
+      if (gaiaReadShouldFail) return makeReadError()
+      return {
+        root: [
+          {
+            id: 'f_cloud',
+            type: 'folder',
+            name: 'Cloud Intact',
+            children: ['UC_1'],
+          },
+        ],
+        uncategorized: [],
+      }
+    })
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(latestZen.isAutoSavePaused).toBe(true)
+      expect(latestZen.storageWarning?.error).toBe(true)
+    })
+
+    // Incoming channels must NOT trigger cloud overwrite while auto-save is paused
+    act(() => {
+      messageListener({
+        action: 'CHANNELS_UPDATED',
+        gaiaId: 'GAIA_USER_1',
+        channels: {
+          UC_1: { id: 'UC_1', name: 'One' },
+        },
+      })
+    })
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 650))
+    })
+    expect(Storage.saveFolders).not.toHaveBeenCalled()
+
+    // Once Chrome Sync finishes replicating, retryConnection performs a clean read and resumes auto-save
+    gaiaReadShouldFail = false
+    act(() => {
+      latestZen.retryConnection()
+    })
+
+    await waitFor(() => {
+      expect(latestZen.isAutoSavePaused).toBe(false)
+      expect(latestZen.folderStructure.root[0]?.name).toBe('Cloud Intact')
+    })
+  })
+
+  it('clears descendant activeFeedFolderId and selectedFolderId on parent delete and resets both on account switch', async () => {
+    chrome.tabs.query.mockImplementation(async (q) => {
+      if (q?.url?.includes('subscriptions')) {
+        return [{ id: 2, url: 'https://www.youtube.com/feed/subscriptions' }]
+      }
+      return [{ id: 1, url: 'https://www.youtube.com/' }]
+    })
+
+    const nestedFolders = {
+      root: [
+        {
+          id: 'f_parent',
+          type: 'folder',
+          name: 'Parent',
+          children: [
+            {
+              id: 'f_child',
+              type: 'folder',
+              name: 'Child',
+              children: ['UC_1'],
+            },
+          ],
+        },
+        {
+          id: 'f_sibling',
+          type: 'folder',
+          name: 'Sibling',
+          children: [],
+        },
+      ],
+      uncategorized: [],
+    }
+
+    Storage.getFolders.mockResolvedValue(nestedFolders)
+    vi.spyOn(Storage, 'getFeedFilter').mockResolvedValue('f_child')
+    const saveFeedFilterSpy = vi
+      .spyOn(Storage, 'saveFeedFilter')
+      .mockResolvedValue(undefined)
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(latestZen.activeFeedFolderId).toBe('f_child')
+    })
+
+    act(() => {
+      latestZen.selectFolder('f_child')
+    })
+    expect(latestZen.selectedFolderId).toBe('f_child')
+
+    saveFeedFilterSpy.mockClear()
+
+    // Deleting f_parent must clear descendant f_child from both activeFeedFolderId and selectedFolderId
+    act(() => {
+      latestZen.deleteFolder('f_parent')
+    })
+
+    await waitFor(() => {
+      expect(latestZen.activeFeedFolderId).toBeNull()
+      expect(latestZen.selectedFolderId).toBeNull()
+    })
+    expect(saveFeedFilterSpy).toHaveBeenCalledWith('GAIA_USER_1', null)
+
+    // Set filter & selection on remaining folder, then switch account -> both must reset immediately
+    act(() => {
+      latestZen.selectFolder('f_sibling')
+      latestZen.openFolderFeed('f_sibling')
+    })
+    await waitFor(() => {
+      expect(latestZen.selectedFolderId).toBe('f_sibling')
+      expect(latestZen.activeFeedFolderId).toBe('f_sibling')
+    })
+
+    vi.spyOn(Storage, 'getFeedFilter').mockResolvedValue(null)
+    act(() => {
+      messageListener({
+        action: 'CHANNELS_UPDATED',
+        gaiaId: 'GAIA_USER_2',
+        channels: { UC_2: { id: 'UC_2', name: 'User 2 Channel' } },
+      })
+    })
+
+    await waitFor(() => {
+      expect(latestZen.activeFeedFolderId).toBeNull()
+      expect(latestZen.selectedFolderId).toBeNull()
+    })
+  })
+
+  it('auto-recovers from autoSavePaused when chrome.storage.onChanged delivers sync shards for the paused user', async () => {
+    const syncListeners = []
+    chrome.storage.onChanged = {
+      addListener: vi.fn((fn) => syncListeners.push(fn)),
+      removeListener: vi.fn(),
+    }
+
+    const readErrorStruct = { root: [], uncategorized: [] }
+    Object.defineProperty(readErrorStruct, STORAGE_READ_ERROR, {
+      value: true,
+      enumerable: false,
+    })
+
+    let failRead = true
+    Storage.getFolders.mockImplementation(async () => {
+      if (failRead) return readErrorStruct
+      return {
+        root: [
+          {
+            id: 'f_synced',
+            type: 'folder',
+            name: 'Synced Folder',
+            children: [],
+          },
+        ],
+        uncategorized: [],
+      }
+    })
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(latestZen.isAutoSavePaused).toBe(true)
+    })
+
+    // Simulate Chrome Sync completing shard delivery for GAIA_USER_1
+    failRead = false
+    act(() => {
+      syncListeners.forEach((fn) =>
+        fn({ GAIA_USER_1_zen_folders_v2_1: { newValue: 'chunk1' } }, 'sync')
+      )
+    })
+
+    await waitFor(() => {
+      expect(latestZen.isAutoSavePaused).toBe(false)
+      expect(latestZen.folderStructure.root[0]?.name).toBe('Synced Folder')
+    })
+  })
+
+  it('keeps storageWarning error banner visible when channels auto-save is paused and healthy playlist auto-save completes', async () => {
+    const readErrorStruct = { root: [], uncategorized: [] }
+    Object.defineProperty(readErrorStruct, STORAGE_READ_ERROR, {
+      value: true,
+      enumerable: false,
+    })
+
+    Storage.getFolders.mockResolvedValue(readErrorStruct)
+    Storage.getPlaylistFolders.mockResolvedValue({
+      root: [{ id: 'f_pl', type: 'folder', name: 'Music', children: [] }],
+      uncategorized: [],
+    })
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(latestZen.isAutoSavePaused).toBe(true)
+      expect(latestZen.storageWarning?.error).toBe(true)
+    })
+
+    // Wait past the 500ms playlist auto-save debounce
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 650))
+    })
+
+    // Playlist auto-save must NOT clear the active channel partial-sync error warning
+    expect(Storage.savePlaylistFolders).toHaveBeenCalled()
+    expect(Storage.saveFolders).not.toHaveBeenCalled()
+    expect(latestZen.isAutoSavePaused).toBe(true)
+    expect(latestZen.storageWarning?.error).toBe(true)
+  })
+
+  it('does not allow a stale internal_cache CHANNELS_UPDATED to hijack an active account established by a live tab', async () => {
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(messageListener).toBeTypeOf('function')
+    })
+
+    // Live tab establishes Account 2
+    act(() => {
+      messageListener({
+        action: 'CHANNELS_UPDATED',
+        gaiaId: 'GAIA_USER_2',
+        source: 'tab',
+        channels: {
+          UC_B1: { id: 'UC_B1', name: 'Account 2 Live Channel' },
+        },
+      })
+    })
+
+    await waitFor(() => {
+      expect(latestZen.channels.UC_B1?.name).toBe('Account 2 Live Channel')
+    })
+
+    // Delayed background internal_cache fetch for stale Account 1 arrives out-of-order
+    act(() => {
+      messageListener({
+        action: 'CHANNELS_UPDATED',
+        gaiaId: 'GAIA_USER_1',
+        source: 'internal_cache',
+        channels: {
+          UC_A1: { id: 'UC_A1', name: 'Stale Account 1 Channel' },
+        },
+      })
+    })
+
+    // Active account and channels must remain Account 2
+    expect(latestZen.channels.UC_B1?.name).toBe('Account 2 Live Channel')
+    expect(latestZen.channels.UC_A1).toBeUndefined()
+  })
+
+  it('clears activeFeedFolderId on non-YouTube navigation (redacted URL) and when subscriptions tab is closed', async () => {
+    let tabUpdatedListener = null
+    let tabRemovedListener = null
+    chrome.storage.onChanged = {
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }
+    chrome.tabs.onUpdated = {
+      addListener: vi.fn((fn) => {
+        tabUpdatedListener = fn
+      }),
+      removeListener: vi.fn(),
+    }
+    chrome.tabs.onRemoved = {
+      addListener: vi.fn((fn) => {
+        tabRemovedListener = fn
+      }),
+      removeListener: vi.fn(),
+    }
+
+    let hasSubsTab = true
+    chrome.tabs.query.mockImplementation(async (q) => {
+      if (q?.url?.includes('subscriptions')) {
+        return hasSubsTab
+          ? [{ id: 2, url: 'https://www.youtube.com/feed/subscriptions' }]
+          : []
+      }
+      return [{ id: 1, url: 'https://www.youtube.com/' }]
+    })
+    vi.spyOn(Storage, 'getFeedFilter').mockResolvedValue('f_tech')
+    const saveFeedFilterSpy = vi
+      .spyOn(Storage, 'saveFeedFilter')
+      .mockResolvedValue(undefined)
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(latestZen.activeFeedFolderId).toBe('f_tech')
+      expect(tabUpdatedListener).toBeTypeOf('function')
+      expect(tabRemovedListener).toBeTypeOf('function')
+    })
+
+    // 1. Active tab navigates to non-YouTube URL (Chrome redacts changeInfo.url & tab.url)
+    hasSubsTab = false
+    saveFeedFilterSpy.mockClear()
+    await act(async () => {
+      tabUpdatedListener(2, { status: 'complete' }, { active: true })
+    })
+    await waitFor(() => {
+      expect(latestZen.activeFeedFolderId).toBeNull()
+    })
+    expect(saveFeedFilterSpy).toHaveBeenCalledWith('GAIA_USER_1', null)
+
+    // 2. Re-activate filter, then close the subscriptions tab -> onRemoved clears filter
+    hasSubsTab = true
+    act(() => {
+      latestZen.openFolderFeed('f_tech')
+    })
+    await waitFor(() => {
+      expect(latestZen.activeFeedFolderId).toBe('f_tech')
+    })
+
+    hasSubsTab = false
+    saveFeedFilterSpy.mockClear()
+    await act(async () => {
+      tabRemovedListener(2)
+    })
+    await waitFor(() => {
+      expect(latestZen.activeFeedFolderId).toBeNull()
+    })
+    expect(saveFeedFilterSpy).toHaveBeenCalledWith('GAIA_USER_1', null)
   })
 })

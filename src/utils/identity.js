@@ -57,33 +57,43 @@ export const Identity = {
       if (typeof document === 'undefined') return null
 
       const getFromContext = (context) => {
-        if (context.user && context.user.onBehalfOfUser) {
-          return context.user.onBehalfOfUser
+        if (
+          context &&
+          context.user &&
+          typeof context.user.onBehalfOfUser === 'string'
+        ) {
+          const trimmed = context.user.onBehalfOfUser.trim()
+          return trimmed || null
         }
         return null
       }
 
       const getFromDataSyncId = (dataSyncId) => {
         if (dataSyncId && typeof dataSyncId === 'string') {
-          return dataSyncId.split('||')[0]
+          const trimmed = dataSyncId.split('||')[0].trim()
+          return trimmed || null
         }
         return null
       }
 
       // Strategy 1: Search script tags (Works in Content Script)
       const scripts = document.querySelectorAll('script')
+      const startKey = '"INNERTUBE_CONTEXT":'
       for (const script of scripts) {
-        const text = script.textContent
-        if (text.includes('INNERTUBE_CONTEXT')) {
-          const startKey = '"INNERTUBE_CONTEXT":'
-          const startIdx = text.indexOf(startKey)
-          if (startIdx !== -1) {
-            const afterKey = text.substring(startIdx + startKey.length).trim()
+        const text = script.textContent || ''
+        if (text.includes(startKey)) {
+          let searchFrom = 0
+          while (searchFrom < text.length) {
+            const startIdx = text.indexOf(startKey, searchFrom)
+            if (startIdx === -1) break
+            const valueStart = startIdx + startKey.length
+            const afterKey = text.substring(valueStart).trim()
             const context = extractBalancedJsonObject(afterKey)
             if (context) {
               const id = getFromContext(context)
               if (id) return id
             }
+            searchFrom = valueStart
           }
         }
 

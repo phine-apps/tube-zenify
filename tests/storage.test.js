@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { Storage } from '../src/utils/storage'
+import { Storage, isStorageReadError } from '../src/utils/storage'
 import { STORAGE_KEYS } from '../src/utils/constants'
 
 describe('Storage Utils', () => {
@@ -151,5 +151,155 @@ describe('Storage Utils', () => {
       Storage.saveFolders(userId, { root: [], uncategorized: [] })
     ).rejects.toThrow('QUOTA_BYTES')
     expect(chrome.storage.sync.remove).not.toHaveBeenCalled()
+  })
+
+  it('returns a read-error sentinel on incomplete chunks, corrupt JSON, or out-of-bounds meta.chunks', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    // 1. Missing shard (partial Chrome Sync replication)
+    chrome.storage.sync.get
+      .mockResolvedValueOnce({
+        [`${userId}_${STORAGE_KEYS.FOLDERS_META}`]: { chunks: 2 },
+      })
+      .mockResolvedValueOnce({
+        [`${userId}_${STORAGE_KEYS.FOLDERS_V2}_0`]: '{"root":[',
+      })
+    const incomplete = await Storage.getFolders(userId)
+    expect(isStorageReadError(incomplete)).toBe(true)
+    expect(incomplete).toEqual({ root: [], uncategorized: [] })
+
+    // 2. Corrupt JSON across shards
+    chrome.storage.sync.get
+      .mockResolvedValueOnce({
+        [`${userId}_${STORAGE_KEYS.FOLDERS_META}`]: { chunks: 1 },
+      })
+      .mockResolvedValueOnce({
+        [`${userId}_${STORAGE_KEYS.FOLDERS_V2}_0`]: '{broken json',
+      })
+    const corrupt = await Storage.getFolders(userId)
+    expect(isStorageReadError(corrupt)).toBe(true)
+
+    // 3. Out-of-bounds meta.chunks (> 100)
+    chrome.storage.sync.get.mockResolvedValueOnce({
+      [`${userId}_${STORAGE_KEYS.FOLDERS_META}`]: { chunks: 999 },
+    })
+    const invalidMeta = await Storage.getFolders(userId)
+    expect(isStorageReadError(invalidMeta)).toBe(true)
+
+    errSpy.mockRestore()
+  })
+
+  it('rejects undefined or array payloads in saveFolders without writing to sync storage', async () => {
+    await expect(Storage.saveFolders(userId, undefined)).rejects.toThrow()
+    await expect(Storage.saveFolders(userId, [])).rejects.toThrow()
+    expect(chrome.storage.sync.set).not.toHaveBeenCalled()
+  })
+
+  it('returns a read-error sentinel when shard 0 exists without metadata (out-of-order Chrome Sync replication)', async () => {
+    chrome.storage.sync.get.mockImplementation(async (keys) => {
+      const keyList = Array.isArray(keys) ? keys : [keys]
+      const res = {}
+      for (const k of keyList) {
+        if (k === `${userId}_${STORAGE_KEYS.FOLDERS_V2}_0`) {
+          res[k] = '{"root":[{"id":"f_cloud","type":"folder","name":"Intact"'
+        }
+      }
+      return res
+    })
+
+    const result = await Storage.getFolders(userId)
+    expect(isStorageReadError(result)).toBe(true)
+  })
+
+  it('preserves UTF-16 surrogate pairs across shard boundaries without producing lone surrogates', async () => {
+    const folders = {
+      root: Array.from({ length: 160 }, (_, i) => ({
+        id: `f_emoji_${i}`,
+        type: 'folder',
+        name: `🚀🎬🎵🔥_${i}_` + '😀'.repeat(20),
+        children: [`UC_${i}`],
+      })),
+      uncategorized: [],
+    }
+
+    await Storage.saveFolders(userId, folders)
+    const savedPayload = chrome.storage.sync.set.mock.calls[0][0]
+    const meta = savedPayload[`${userId}_${STORAGE_KEYS.FOLDERS_META}`]
+    expect(meta.chunks).toBeGreaterThan(1)
+
+    for (let i = 0; i < meta.chunks; i++) {
+      const chunk = savedPayload[`${userId}_${STORAGE_KEYS.FOLDERS_V2}_${i}`]
+      expect(chunk.isWellFormed()).toBe(true)
+    }
+  })
+
+  it('returns a read-error sentinel when an orphan shard _1 exists without metadata or shard _0', async () => {
+    chrome.storage.sync.get.mockImplementation(async (keys) => {
+      if (keys === null) {
+        return {
+          [`${userId}_${STORAGE_KEYS.FOLDERS_V2}_1`]: ',"uncategorized":[]}',
+        }
+      }
+      return {}
+    })
+
+    const result = await Storage.getFolders(userId)
+    expect(isStorageReadError(result)).toBe(true)
+  })
+
+  it('accounts for double-JSON-escaped sharded size and rejects combined peer overflow before writing', async () => {
+    // 1,900 channel objects: raw JSON is ~96KB (< 102,400), but double-escaped sharded sync bytes exceed 102,400
+    const largeFolders = {
+      root: [
+        {
+          id: 'f_big',
+          type: 'folder',
+          name: 'Large',
+          children: Array.from({ length: 1900 }, (_, i) => ({
+            id: `UC_${String(i).padStart(20, '0')}`,
+            type: 'channel',
+          })),
+        },
+      ],
+      uncategorized: [],
+    }
+    const rawSize = new TextEncoder().encode(
+      JSON.stringify(largeFolders)
+    ).length
+    const shardedSize = Storage.calculateSize(largeFolders)
+    expect(rawSize).toBeLessThan(102400)
+    expect(shardedSize).toBeGreaterThan(102400)
+
+    await expect(Storage.saveFolders(userId, largeFolders)).rejects.toThrow(
+      /exceeds sync storage limit/
+    )
+    expect(chrome.storage.sync.set).not.toHaveBeenCalled()
+
+    // Combined peer structure overflow (e.g. ~56KB channels + existing 60KB playlists > 102,400)
+    const mediumFolders = {
+      root: [
+        {
+          id: 'f_med',
+          type: 'folder',
+          name: 'Medium',
+          children: Array.from({ length: 1000 }, (_, i) => ({
+            id: `UC_${String(i).padStart(20, '0')}`,
+            type: 'channel',
+          })),
+        },
+      ],
+      uncategorized: [],
+    }
+    chrome.storage.sync.get.mockResolvedValue({
+      [`${userId}_${STORAGE_KEYS.PLAYLIST_FOLDERS_META}`]: {
+        chunks: 8,
+        size: 60000,
+      },
+    })
+
+    await expect(Storage.saveFolders(userId, mediumFolders)).rejects.toThrow(
+      /exceeds sync storage limit/
+    )
+    expect(chrome.storage.sync.set).not.toHaveBeenCalled()
   })
 })

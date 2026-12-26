@@ -197,4 +197,27 @@ describe('Background Service Worker (src/background/index.js)', () => {
       })
     )
   })
+
+  it('waits for chrome.storage.local.remove Promise to settle before querying tabs on CLEAR_AND_SCRAPE', async () => {
+    let resolveRemove
+    chrome.storage.local.remove = vi.fn(
+      () =>
+        new Promise((res) => {
+          resolveRemove = res
+        })
+    )
+
+    onMessageHandler({ action: 'CLEAR_AND_SCRAPE' }, {}, vi.fn())
+
+    expect(chrome.storage.local.remove).toHaveBeenCalledWith('yt_credentials')
+    expect(chrome.tabs.query).not.toHaveBeenCalled()
+
+    resolveRemove()
+    await vi.waitFor(() => expect(chrome.tabs.query).toHaveBeenCalledTimes(1))
+  })
+
+  it('safely ignores null or non-object runtime messages', () => {
+    expect(() => onMessageHandler(null, {}, vi.fn())).not.toThrow()
+    expect(() => onMessageHandler('invalid', {}, vi.fn())).not.toThrow()
+  })
 })

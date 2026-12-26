@@ -2,6 +2,13 @@ function getNodeId(node) {
   return typeof node === 'string' ? node : node?.id
 }
 
+function getOwnItem(itemsMap, key) {
+  if (!itemsMap || key == null) return undefined
+  return Object.prototype.hasOwnProperty.call(itemsMap, key)
+    ? itemsMap[key]
+    : undefined
+}
+
 function getFolderStatusRank(folder, itemsMap) {
   let hasLive = false
   let hasNew = false
@@ -12,7 +19,7 @@ function getFolderStatusRank(folder, itemsMap) {
       if (node && typeof node === 'object' && node.type === 'folder') {
         scan(node.children)
       } else {
-        const item = itemsMap[getNodeId(node)]
+        const item = getOwnItem(itemsMap, getNodeId(node))
         if (item?.isLive) hasLive = true
         if (item?.hasNewContent) hasNew = true
       }
@@ -49,10 +56,10 @@ function sortNodes(nodes, itemsMap, sortBy, activeTab) {
     if (sortBy === 'status' && activeTab === 'channels') {
       const rankA = aFolder
         ? getFolderStatusRank(a, itemsMap)
-        : getItemStatusRank(itemsMap[getNodeId(a)])
+        : getItemStatusRank(getOwnItem(itemsMap, getNodeId(a)))
       const rankB = bFolder
         ? getFolderStatusRank(b, itemsMap)
-        : getItemStatusRank(itemsMap[getNodeId(b)])
+        : getItemStatusRank(getOwnItem(itemsMap, getNodeId(b)))
       if (rankA !== rankB) {
         return rankB - rankA
       }
@@ -60,10 +67,10 @@ function sortNodes(nodes, itemsMap, sortBy, activeTab) {
 
     const nameA = aFolder
       ? a.name || ''
-      : itemsMap[getNodeId(a)]?.name || getNodeId(a) || ''
+      : getOwnItem(itemsMap, getNodeId(a))?.name || getNodeId(a) || ''
     const nameB = bFolder
       ? b.name || ''
-      : itemsMap[getNodeId(b)]?.name || getNodeId(b) || ''
+      : getOwnItem(itemsMap, getNodeId(b))?.name || getNodeId(b) || ''
 
     return nameA.localeCompare(nameB, undefined, { sensitivity: 'base' })
   })
@@ -88,7 +95,7 @@ export function filterAndSortTree(
   const hasActiveFilter = Boolean(term) || effectiveStatusFilter !== 'all'
 
   const matchesLeaf = (node) => {
-    const item = itemsMap[getNodeId(node)]
+    const item = getOwnItem(itemsMap, getNodeId(node))
     if (!item) return false
     if (effectiveStatusFilter === 'live' && !item.isLive) return false
     if (effectiveStatusFilter === 'new' && !item.hasNewContent) return false
