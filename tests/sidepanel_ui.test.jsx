@@ -2,7 +2,7 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, fireEvent, waitFor, act } from '@testing-library/react'
 import App from '../src/sidepanel/App'
-import { Storage } from '../src/utils/storage'
+import { Storage, STORAGE_READ_ERROR } from '../src/utils/storage'
 
 describe('Sidepanel UI Integration', () => {
   let messageListener
@@ -238,6 +238,64 @@ describe('Sidepanel UI Integration', () => {
     fireEvent.click(getByText('Live Gamer'))
     expect(chrome.tabs.update).toHaveBeenCalledWith(undefined, {
       url: 'https://www.youtube.com/channel/UC_LIVE/videos',
+    })
+  })
+
+  it('shows Retry in storageWarning banner when auto-save is paused after CHANNELS_UPDATED and recovers on click', async () => {
+    const readErrorStruct = { root: [], uncategorized: [] }
+    Object.defineProperty(readErrorStruct, STORAGE_READ_ERROR, {
+      value: true,
+      enumerable: false,
+    })
+
+    let failRead = true
+    Storage.getFolders.mockImplementation(async () => {
+      if (failRead) return readErrorStruct
+      return {
+        root: [
+          {
+            id: 'f_recovered',
+            type: 'folder',
+            name: 'Recovered Cloud Folder',
+            expanded: true,
+            children: [],
+          },
+        ],
+        uncategorized: [],
+      }
+    })
+
+    const { getByText, queryByText } = render(<App />)
+
+    await waitFor(() => expect(messageListener).toBeTypeOf('function'))
+
+    // Live YouTube connection clears errorMsg banner, leaving only storageWarning
+    act(() => {
+      messageListener({
+        action: 'CHANNELS_UPDATED',
+        gaiaId: 'GAIA_UI_1',
+        channels: {
+          UC_LIVE: {
+            id: 'UC_LIVE',
+            name: 'Live Gamer',
+            icon: 'https://yt/live.jpg',
+          },
+        },
+      })
+    })
+
+    await waitFor(() => {
+      expect(getByText('errorLoadFolders')).toBeInTheDocument()
+      expect(getByText('actionRetry')).toBeInTheDocument()
+    })
+
+    // Click Retry inside storageWarning banner once Chrome Sync finishes replicating
+    failRead = false
+    fireEvent.click(getByText('actionRetry'))
+
+    await waitFor(() => {
+      expect(getByText('Recovered Cloud Folder')).toBeInTheDocument()
+      expect(queryByText('errorLoadFolders')).not.toBeInTheDocument()
     })
   })
 })

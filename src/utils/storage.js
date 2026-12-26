@@ -9,6 +9,28 @@ import { STORAGE_KEYS, SYNC_LIMIT, MAX_CHUNK_SIZE } from './constants.js'
 
 const getScopedKey = (userId, key) => `${userId}_${key}`
 const DEFAULT_STRUCTURE = () => ({ root: [], uncategorized: [] })
+const MAX_SHARD_CHUNKS = 100
+const isValidChunkCount = (chunks) =>
+  Number.isInteger(chunks) && chunks > 0 && chunks <= MAX_SHARD_CHUNKS
+
+export const STORAGE_READ_ERROR = Symbol('STORAGE_READ_ERROR')
+
+export function isStorageReadError(value) {
+  return Boolean(value && value[STORAGE_READ_ERROR] === true)
+}
+
+function createReadErrorStructure(reason) {
+  const fallback = DEFAULT_STRUCTURE()
+  Object.defineProperty(fallback, STORAGE_READ_ERROR, {
+    value: true,
+    enumerable: false,
+  })
+  Object.defineProperty(fallback, 'readErrorReason', {
+    value: reason,
+    enumerable: false,
+  })
+  return fallback
+}
 
 async function getShardedFolders(
   userId,
@@ -22,21 +44,49 @@ async function getShardedFolders(
   const metaResult = await chrome.storage.sync.get(metaKey)
   const meta = metaResult[metaKey]
 
-  if (meta && typeof meta.chunks === 'number') {
+  if (meta !== undefined && meta !== null) {
+    if (!isValidChunkCount(meta.chunks)) {
+      console.error('Invalid sharded folders metadata', meta)
+      return createReadErrorStructure('invalid_meta')
+    }
+
     const chunkKeys = []
     for (let i = 0; i < meta.chunks; i++) {
       chunkKeys.push(getScopedKey(userId, `${v2KeyName}_${i}`))
     }
 
     const chunksResult = await chrome.storage.sync.get(chunkKeys)
-    const dataString = chunkKeys.map((k) => chunksResult[k] || '').join('')
+    const hasMissingChunk = chunkKeys.some(
+      (k) => typeof chunksResult[k] !== 'string'
+    )
+    if (hasMissingChunk) {
+      console.error('Incomplete sharded folders replication detected', {
+        expectedChunks: meta.chunks,
+      })
+      return createReadErrorStructure('incomplete_chunks')
+    }
+
+    const dataString = chunkKeys.map((k) => chunksResult[k]).join('')
 
     try {
-      return JSON.parse(dataString) || DEFAULT_STRUCTURE()
+      const parsed = JSON.parse(dataString)
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return createReadErrorStructure('invalid_payload')
+      }
+      return parsed
     } catch (e) {
       console.error('Failed to parse sharded folders', e)
-      return DEFAULT_STRUCTURE()
+      return createReadErrorStructure('parse_error')
     }
+  }
+
+  const firstChunkKey = getScopedKey(userId, `${v2KeyName}_0`)
+  const firstChunkResult = await chrome.storage.sync.get(firstChunkKey)
+  if (typeof firstChunkResult?.[firstChunkKey] === 'string') {
+    console.error('Orphan sharded folder chunk found without metadata', {
+      firstChunkKey,
+    })
+    return createReadErrorStructure('missing_meta')
   }
 
   if (legacyKeyName) {
@@ -88,9 +138,15 @@ function splitStringByByteLimit(str, maxBytes = MAX_CHUNK_SIZE) {
 
 async function saveShardedFolders(userId, folders, metaKeyName, v2KeyName) {
   if (!userId) throw new Error('User ID required for storage access')
+  if (!folders || typeof folders !== 'object' || Array.isArray(folders)) {
+    throw new Error('Invalid folder structure payload')
+  }
   const metaKey = getScopedKey(userId, metaKeyName)
 
   const dataString = JSON.stringify(folders)
+  if (typeof dataString !== 'string') {
+    throw new Error('Failed to serialize folder structure')
+  }
   const size = new Blob([dataString]).size
   const warningThreshold = SYNC_LIMIT * 0.8
 
@@ -123,7 +179,11 @@ async function saveShardedFolders(userId, folders, metaKeyName, v2KeyName) {
   // Write new chunks + metadata FIRST so a quota/network error never deletes old data
   await chrome.storage.sync.set(storageObj)
 
-  if (oldMeta && oldMeta.chunks > chunks.length) {
+  if (
+    oldMeta &&
+    isValidChunkCount(oldMeta.chunks) &&
+    oldMeta.chunks > chunks.length
+  ) {
     const keysToRemove = []
     for (let i = chunks.length; i < oldMeta.chunks; i++) {
       keysToRemove.push(getScopedKey(userId, `${v2KeyName}_${i}`))
@@ -152,7 +212,7 @@ async function collectSyncKeysToRemove(
   if (legacyKeyName) {
     keys.push(getScopedKey(userId, legacyKeyName))
   }
-  if (meta && meta.chunks) {
+  if (meta && isValidChunkCount(meta.chunks)) {
     for (let i = 0; i < meta.chunks; i++) {
       keys.push(getScopedKey(userId, `${v2KeyName}_${i}`))
     }

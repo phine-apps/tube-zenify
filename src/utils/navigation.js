@@ -1,3 +1,5 @@
+const YT_ORIGIN = 'https://www.youtube.com'
+
 const ALLOWED_YOUTUBE_HOSTS = new Set([
   'youtube.com',
   'www.youtube.com',
@@ -16,8 +18,10 @@ const CHANNEL_TAB_SUFFIX_RE =
  */
 export function sanitizeYouTubeUrl(rawUrl) {
   if (!rawUrl || typeof rawUrl !== 'string') return null
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return null
   try {
-    const parsed = new URL(rawUrl, 'https://www.youtube.com')
+    const parsed = new URL(trimmed, YT_ORIGIN)
     if (parsed.protocol !== 'https:') return null
     const host = parsed.hostname.toLowerCase()
     if (!ALLOWED_YOUTUBE_HOSTS.has(host) && !host.endsWith('.youtube.com')) {
@@ -52,12 +56,15 @@ export function openYouTubeUrl(url, event) {
  * @returns {string}
  */
 export function resolveChannelUrl(rawUrl, channelId, openChannelTab = 'home') {
-  const fallback = `https://www.youtube.com/channel/${channelId}`
+  const safeId = typeof channelId === 'string' ? channelId.trim() : ''
+  const fallback = safeId.startsWith('@')
+    ? `${YT_ORIGIN}/@${encodeURIComponent(safeId.slice(1))}`
+    : `${YT_ORIGIN}/channel/${encodeURIComponent(safeId)}`
   const baseUrl = sanitizeYouTubeUrl(rawUrl) || fallback
   if (openChannelTab !== 'videos') return baseUrl
 
   try {
-    const parsed = new URL(baseUrl, 'https://www.youtube.com')
+    const parsed = new URL(baseUrl, YT_ORIGIN)
     const cleanPath = parsed.pathname
       .replace(/\/+$/, '')
       .replace(CHANNEL_TAB_SUFFIX_RE, '')

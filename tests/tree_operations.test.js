@@ -120,6 +120,19 @@ describe('Tree Filtering & Sorting', () => {
       { id: 'f_sub', name: 'Nested', label: 'Alpha Folder / Nested', depth: 1 },
     ])
   })
+
+  it('does not match Object.prototype keys when itemsMap is empty', () => {
+    const structure = {
+      root: [],
+      uncategorized: ['toString', 'constructor', 'valueOf'],
+    }
+    const result = filterAndSortTree(
+      structure,
+      {},
+      { searchTerm: 'tostring', statusFilter: 'all', sortBy: 'manual' }
+    )
+    expect(result.uncategorized).toEqual([])
+  })
 })
 
 describe('Batch Move & Folder Appearance', () => {

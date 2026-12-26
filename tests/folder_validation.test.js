@@ -30,4 +30,61 @@ describe('validateFolderStructure', () => {
       })
     ).toThrow(/Invalid node type/)
   })
+
+  it('rejects whitespace-only folder names, folders inside uncategorized, and falsy non-array children', () => {
+    expect(() =>
+      validateFolderStructure({
+        root: [{ id: 'f_ws', type: 'folder', name: '   ', children: [] }],
+        uncategorized: [],
+      })
+    ).toThrow()
+
+    expect(() =>
+      validateFolderStructure({
+        root: [],
+        uncategorized: [
+          { id: 'f_sneaky', type: 'folder', name: 'Sneaky', children: [] },
+        ],
+      })
+    ).toThrow()
+
+    expect(() =>
+      validateFolderStructure({
+        root: [{ id: 'f_bad', type: 'folder', name: 'Bad', children: false }],
+        uncategorized: [],
+      })
+    ).toThrow()
+  })
+
+  it('rejects whitespace-only node IDs, empty string leaf IDs, and reserved root folder ID', () => {
+    expect(() =>
+      validateFolderStructure({
+        root: [{ id: '   ', type: 'folder', name: 'Valid Name', children: [] }],
+        uncategorized: [],
+      })
+    ).toThrow()
+
+    expect(() =>
+      validateFolderStructure({
+        root: [
+          { id: 'root', type: 'folder', name: 'Shadow Root', children: [] },
+        ],
+        uncategorized: [],
+      })
+    ).toThrow()
+
+    expect(() =>
+      validateFolderStructure({
+        root: [],
+        uncategorized: [{ id: '   ', type: 'channel' }],
+      })
+    ).toThrow()
+
+    expect(() =>
+      validateFolderStructure({
+        root: [],
+        uncategorized: ['   '],
+      })
+    ).toThrow()
+  })
 })

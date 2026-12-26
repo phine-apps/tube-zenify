@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { Storage } from '../../utils/storage'
+import { Storage, isStorageReadError } from '../../utils/storage'
 import { STORAGE_KEYS, SYNC_LIMIT } from '../../utils/constants'
 import { ZenContext } from './zenContextValue'
 import {
@@ -9,6 +9,35 @@ import {
 import { filterAndSortTree, flattenFolders } from '../utils/treeFilter'
 
 const EMPTY_STRUCTURE = () => ({ root: [], uncategorized: [] })
+
+function folderContainsId(nodes, folderId, targetId) {
+  if (!folderId || !targetId) return false
+  if (folderId === targetId) return true
+
+  const findFolder = (list) => {
+    for (const node of list || []) {
+      if (node && typeof node === 'object' && node.type === 'folder') {
+        if (node.id === folderId) return node
+        const found = findFolder(node.children)
+        if (found) return found
+      }
+    }
+    return null
+  }
+
+  const hasDescendant = (list) => {
+    for (const node of list || []) {
+      if (node && typeof node === 'object' && node.type === 'folder') {
+        if (node.id === targetId) return true
+        if (hasDescendant(node.children)) return true
+      }
+    }
+    return false
+  }
+
+  const folder = findFolder(nodes)
+  return folder ? hasDescendant(folder.children) : false
+}
 
 const getFallbackUserId = () => {
   const storedId = localStorage.getItem('tubezenify_local_user_id')
@@ -60,6 +89,11 @@ export const ZenProvider = ({ children }) => {
   const [isConnecting, setIsConnecting] = useState(true)
   const [isMigrating, setIsMigrating] = useState(false)
   const [isLoginRequired, setIsLoginRequired] = useState(false)
+  const [autoSavePaused, setAutoSavePaused] = useState({
+    channels: false,
+    playlists: false,
+  })
+  const [reloadNonce, setReloadNonce] = useState(0)
 
   const isLoaded = Boolean(userId && loadedUserId === userId)
   const userIdRef = useRef(userId)
@@ -198,22 +232,26 @@ export const ZenProvider = ({ children }) => {
             if (cancelled) return
 
             const hasLocalChannels =
+              !isStorageReadError(localData) &&
               localData &&
               (localData.root?.length > 0 ||
                 localData.uncategorized?.length > 0)
             const hasGaiaChannels =
-              existingGaiaData &&
-              (existingGaiaData.root?.length > 0 ||
-                existingGaiaData.uncategorized?.length > 0)
+              isStorageReadError(existingGaiaData) ||
+              (existingGaiaData &&
+                (existingGaiaData.root?.length > 0 ||
+                  existingGaiaData.uncategorized?.length > 0))
 
             const hasLocalPlaylists =
+              !isStorageReadError(localPlaylistData) &&
               localPlaylistData &&
               (localPlaylistData.root?.length > 0 ||
                 localPlaylistData.uncategorized?.length > 0)
             const hasGaiaPlaylists =
-              existingGaiaPlaylists &&
-              (existingGaiaPlaylists.root?.length > 0 ||
-                existingGaiaPlaylists.uncategorized?.length > 0)
+              isStorageReadError(existingGaiaPlaylists) ||
+              (existingGaiaPlaylists &&
+                (existingGaiaPlaylists.root?.length > 0 ||
+                  existingGaiaPlaylists.uncategorized?.length > 0))
 
             const shouldMigrateChannels = hasLocalChannels && !hasGaiaChannels
             const shouldMigratePlaylists =
@@ -252,8 +290,31 @@ export const ZenProvider = ({ children }) => {
         ])
         if (cancelled) return
 
-        setChannelStructure(savedChannelsStruct || EMPTY_STRUCTURE())
-        setPlaylistStructure(savedPlaylistsStruct || EMPTY_STRUCTURE())
+        const channelReadError = isStorageReadError(savedChannelsStruct)
+        const playlistReadError = isStorageReadError(savedPlaylistsStruct)
+
+        setAutoSavePaused({
+          channels: channelReadError,
+          playlists: playlistReadError,
+        })
+
+        if (!channelReadError) {
+          setChannelStructure(savedChannelsStruct || EMPTY_STRUCTURE())
+        }
+        if (!playlistReadError) {
+          setPlaylistStructure(savedPlaylistsStruct || EMPTY_STRUCTURE())
+        }
+
+        if (channelReadError || playlistReadError) {
+          setStorageWarning({
+            error: true,
+            message:
+              chrome.i18n.getMessage('errorLoadFolders') ||
+              'Failed to load synced folders (partial sync). Auto-save is paused to protect your cloud data.',
+          })
+        } else {
+          setStorageWarning((prev) => (prev?.error ? null : prev))
+        }
         let hasSubscriptionsTab = false
         try {
           const subTabs = await chrome.tabs?.query?.({
@@ -294,7 +355,15 @@ export const ZenProvider = ({ children }) => {
         if (cancelled) return
         console.error('Failed to migrate/load folders', e)
         setIsMigrating(false)
-        setErrorMsg(chrome.i18n.getMessage('errorLoadFolders'))
+        setAutoSavePaused({ channels: true, playlists: true })
+        const loadErrMsg =
+          chrome.i18n.getMessage('errorLoadFolders') ||
+          'Failed to load synced folders. Auto-save is paused to protect your cloud data.'
+        setErrorMsg(loadErrMsg)
+        setStorageWarning({
+          error: true,
+          message: loadErrMsg,
+        })
         setLoadedUserId(userId)
       }
     }
@@ -304,27 +373,34 @@ export const ZenProvider = ({ children }) => {
     return () => {
       cancelled = true
     }
-  }, [userId])
+  }, [userId, reloadNonce])
 
-  const updateStorageWarningFromSizes = useCallback((chSize, plSize) => {
-    const totalSize = chSize + plSize
-    if (totalSize > SYNC_LIMIT * 0.8) {
-      setStorageWarning({
-        error: false,
-        percentage: Math.round((totalSize / SYNC_LIMIT) * 100),
-        size: totalSize,
-        limit: SYNC_LIMIT,
-      })
-    } else {
-      setStorageWarning(null)
-    }
-  }, [])
+  const isAnyAutoSavePaused =
+    autoSavePaused.channels || autoSavePaused.playlists
+
+  const updateStorageWarningFromSizes = useCallback(
+    (chSize, plSize) => {
+      if (isAnyAutoSavePaused) return
+      const totalSize = chSize + plSize
+      if (totalSize > SYNC_LIMIT * 0.8) {
+        setStorageWarning({
+          error: false,
+          percentage: Math.round((totalSize / SYNC_LIMIT) * 100),
+          size: totalSize,
+          limit: SYNC_LIMIT,
+        })
+      } else {
+        setStorageWarning(null)
+      }
+    },
+    [isAnyAutoSavePaused]
+  )
 
   const lastSizesRef = useRef({ ch: 0, pl: 0 })
 
   // Auto-save channel folder structure
   useEffect(() => {
-    if (!isLoaded || !userId || isMigrating) return
+    if (!isLoaded || !userId || isMigrating || autoSavePaused.channels) return
 
     const save = async () => {
       try {
@@ -350,12 +426,13 @@ export const ZenProvider = ({ children }) => {
     userId,
     isLoaded,
     isMigrating,
+    autoSavePaused.channels,
     updateStorageWarningFromSizes,
   ])
 
   // Auto-save playlist folder structure
   useEffect(() => {
-    if (!isLoaded || !userId || isMigrating) return
+    if (!isLoaded || !userId || isMigrating || autoSavePaused.playlists) return
 
     const save = async () => {
       try {
@@ -384,6 +461,7 @@ export const ZenProvider = ({ children }) => {
     userId,
     isLoaded,
     isMigrating,
+    autoSavePaused.playlists,
     updateStorageWarningFromSizes,
   ])
 
@@ -431,13 +509,31 @@ export const ZenProvider = ({ children }) => {
             setLoadedUserId(null)
             setChannelStructure(EMPTY_STRUCTURE())
             setPlaylistStructure(EMPTY_STRUCTURE())
+            setActiveFeedFolderId(null)
+            setSelectedFolderId(null)
+            setAutoSavePaused({ channels: false, playlists: false })
+            setStorageWarning(null)
           }
           return switched
         }
         return false
       }
 
+      const isStaleCacheForOtherAccount = (source, gaiaId) => {
+        const current = userIdRef.current
+        return (
+          source === 'internal_cache' &&
+          Boolean(gaiaId) &&
+          Boolean(current) &&
+          !current.startsWith('local_') &&
+          current !== gaiaId
+        )
+      }
+
       if (request.action === 'CHANNELS_UPDATED') {
+        if (isStaleCacheForOtherAccount(request.source, request.gaiaId)) {
+          return
+        }
         const discovered = request.channels || {}
         const accountSwitched = maybeSwitchUserId(request.gaiaId)
         if (accountSwitched) {
@@ -459,6 +555,9 @@ export const ZenProvider = ({ children }) => {
         setErrorMsg('')
         setIsLoginRequired(false)
       } else if (request.action === 'PLAYLISTS_UPDATED') {
+        if (isStaleCacheForOtherAccount(request.source, request.gaiaId)) {
+          return
+        }
         const discovered = request.playlists || {}
         const accountSwitched = maybeSwitchUserId(request.gaiaId)
         if (accountSwitched) {
@@ -493,9 +592,14 @@ export const ZenProvider = ({ children }) => {
     return () => chrome.runtime.onMessage.removeListener(handleMessage)
   }, [])
 
+  const retryStorageLoad = useCallback(() => {
+    setReloadNonce((n) => n + 1)
+  }, [])
+
   const retryConnection = useCallback(() => {
     setIsConnecting(true)
     setErrorMsg(chrome.i18n.getMessage('statusOpeningYouTube'))
+    setReloadNonce((n) => n + 1)
     chrome.runtime.sendMessage({ action: 'START_SCRAPE' })
   }, [])
 
@@ -553,6 +657,42 @@ export const ZenProvider = ({ children }) => {
       chrome.tabs?.onUpdated?.removeListener?.(handleTabUpdated)
     }
   }, [userId])
+
+  // Auto-recover from partial-sync read errors once Chrome Sync delivers updated shards
+  useEffect(() => {
+    if (
+      !userId ||
+      (!autoSavePaused.channels && !autoSavePaused.playlists) ||
+      !chrome?.storage?.onChanged?.addListener
+    ) {
+      return
+    }
+
+    const prefix = `${userId}_`
+    const chMeta = `${prefix}${STORAGE_KEYS.FOLDERS_META}`
+    const chV2 = `${prefix}${STORAGE_KEYS.FOLDERS_V2}_`
+    const chLegacy = `${prefix}${STORAGE_KEYS.FOLDERS}`
+    const plMeta = `${prefix}${STORAGE_KEYS.PLAYLIST_FOLDERS_META}`
+    const plV2 = `${prefix}${STORAGE_KEYS.PLAYLIST_FOLDERS_V2}_`
+    const plLegacy = `${prefix}${STORAGE_KEYS.PLAYLIST_FOLDERS}`
+
+    const handleSyncRecovery = (changes, areaName) => {
+      if (areaName !== 'sync') return
+      const keys = Object.keys(changes || {})
+      const chChanged =
+        autoSavePaused.channels &&
+        keys.some((k) => k === chMeta || k === chLegacy || k.startsWith(chV2))
+      const plChanged =
+        autoSavePaused.playlists &&
+        keys.some((k) => k === plMeta || k === plLegacy || k.startsWith(plV2))
+      if (chChanged || plChanged) {
+        setReloadNonce((n) => n + 1)
+      }
+    }
+
+    chrome.storage.onChanged.addListener(handleSyncRecovery)
+    return () => chrome.storage.onChanged.removeListener(handleSyncRecovery)
+  }, [userId, autoSavePaused.channels, autoSavePaused.playlists])
 
   const notifySubscriptionsTabs = useCallback((folderId, uid) => {
     if (!chrome?.tabs?.query) return
@@ -645,6 +785,7 @@ export const ZenProvider = ({ children }) => {
   }, [])
 
   const reloadWithClear = useCallback(() => {
+    setReloadNonce((n) => n + 1)
     chrome.runtime.sendMessage({ action: 'CLEAR_AND_SCRAPE' })
   }, [])
 
@@ -713,12 +854,14 @@ export const ZenProvider = ({ children }) => {
               root: parsed.channels.root,
               uncategorized: parsed.channels.uncategorized || [],
             })
+            setAutoSavePaused((prev) => ({ ...prev, channels: false }))
           }
           if (hasV2Playlists) {
             setPlaylistStructure({
               root: parsed.playlists.root,
               uncategorized: parsed.playlists.uncategorized || [],
             })
+            setAutoSavePaused((prev) => ({ ...prev, playlists: false }))
           }
           alert(chrome.i18n.getMessage('importSuccess') || 'Import successful!')
         }
@@ -737,6 +880,7 @@ export const ZenProvider = ({ children }) => {
           root: parsed.root,
           uncategorized: parsed.uncategorized || [],
         })
+        setAutoSavePaused((prev) => ({ ...prev, channels: false }))
         alert(chrome.i18n.getMessage('importSuccess') || 'Import successful!')
       }
     } catch (e) {
@@ -791,9 +935,20 @@ export const ZenProvider = ({ children }) => {
           activeActions.renameFolder(id, activeStructure, name),
         updateFolderAppearance: activeActions.updateFolderAppearance,
         deleteFolder: (id) => {
+          const affectsFeedFilter =
+            activeTab === 'channels' &&
+            Boolean(activeFeedFolderId) &&
+            folderContainsId(channelStructure.root, id, activeFeedFolderId)
+          const affectsSelected =
+            Boolean(selectedFolderId) &&
+            folderContainsId(activeStructure.root, id, selectedFolderId)
+
           activeActions.deleteFolder(id)
-          if (activeTab === 'channels' && activeFeedFolderId === id) {
+          if (affectsFeedFilter) {
             clearFeedFilter()
+          }
+          if (affectsSelected) {
+            setSelectedFolderId(null)
           }
         },
         toggleAllFolders: activeActions.toggleAllFolders,
@@ -821,6 +976,8 @@ export const ZenProvider = ({ children }) => {
         isLoaded,
         isMigrating,
         isLoginRequired,
+        isAutoSavePaused: isAnyAutoSavePaused,
+        retryStorageLoad,
         retryConnection,
         openYouTube,
         reloadWithClear,

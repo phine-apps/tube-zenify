@@ -219,11 +219,18 @@ function extractYouTubeConfig() {
       text.includes('INNERTUBE_CONTEXT')
     ) {
       const startKey = '"INNERTUBE_CONTEXT":'
-      const startIdx = text.indexOf(startKey)
-      if (startIdx !== -1) {
-        const afterKey = text.substring(startIdx + startKey.length).trim()
+      let searchFrom = 0
+      while (searchFrom < text.length) {
+        const startIdx = text.indexOf(startKey, searchFrom)
+        if (startIdx === -1) break
+        const valueStart = startIdx + startKey.length
+        const afterKey = text.substring(valueStart).trim()
         const parsed = extractBalancedJsonObject(afterKey)
-        if (parsed) context = parsed
+        if (parsed && Object.keys(parsed).length > 0) {
+          context = parsed
+          break
+        }
+        searchFrom = valueStart
       }
     }
 
@@ -435,7 +442,9 @@ export async function fetchPlaylistsFromFeed(preResolvedCreds) {
 // Helper to merge channels from multiple sources
 export function mergeChannels(fetched, scraped) {
   const merged = { ...fetched }
-  const nameToId = {}
+  const nameToId = Object.create(null)
+  const hasOwn = (obj, key) =>
+    key != null && Object.prototype.hasOwnProperty.call(obj, key)
 
   // 1. Map names to IDs from the most reliable source (API/Fetched)
   Object.values(fetched).forEach((ch) => {
@@ -455,11 +464,13 @@ export function mergeChannels(fetched, scraped) {
         ?.toLowerCase()
         .replace(/\s+/g, ' ')
         .trim()
-      const canonicalId = merged[scrapedChannel.id]
+      const canonicalId = hasOwn(merged, scrapedChannel.id)
         ? scrapedChannel.id
-        : nameToId[normalizedName]
+        : normalizedName
+          ? nameToId[normalizedName]
+          : undefined
 
-      if (canonicalId && merged[canonicalId]) {
+      if (canonicalId && hasOwn(merged, canonicalId)) {
         // Update existing
         merged[canonicalId] = {
           ...merged[canonicalId],
@@ -478,7 +489,7 @@ export function mergeChannels(fetched, scraped) {
             scrapedChannel.url ||
             `https://www.youtube.com/channel/${scrapedChannel.id}`,
         }
-        if (scrapedChannel.name) {
+        if (normalizedName) {
           nameToId[normalizedName] = scrapedChannel.id
         }
       }
@@ -496,7 +507,7 @@ export function mergePlaylists(fetched, scraped) {
   const scrapedList = Array.isArray(scraped) ? scraped : Object.values(scraped)
   scrapedList.forEach((item) => {
     if (!item?.id || SYSTEM_PLAYLIST_IDS.has(item.id)) return
-    if (merged[item.id]) {
+    if (Object.prototype.hasOwnProperty.call(merged, item.id)) {
       merged[item.id] = {
         ...merged[item.id],
         name: item.name || merged[item.id].name,

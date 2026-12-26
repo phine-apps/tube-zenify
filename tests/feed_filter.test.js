@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { STORAGE_KEYS } from '../src/utils/constants'
 import {
   isSubscriptionsPage,
   findFolderById,
@@ -13,10 +14,12 @@ import {
   fetchSubscriptionsPage,
   renderFeedFilterBar,
   renderFilteredFeedGrid,
+  createSubscriptionsFeedController,
 } from '../src/content/feedFilter'
 
 describe('Subscriptions Feed Filter', () => {
   beforeEach(() => {
+    vi.restoreAllMocks()
     document.body.innerHTML = ''
     document.head.innerHTML = ''
     document.documentElement.classList.remove('tz-feed-filtering')
@@ -641,5 +644,247 @@ describe('Subscriptions Feed Filter', () => {
     )
     expect(document.querySelectorAll('.tz-video-card').length).toBe(30)
     expect(mockFetch.mock.calls.length).toBe(fetchCountBefore)
+  })
+
+  it('blocks control-character protocol-relative redirects in createVideoCardElement hrefs', () => {
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML =
+      '<ytd-browse page-subtype="subscriptions"><ytd-rich-grid-renderer></ytd-rich-grid-renderer></ytd-browse>'
+
+    const bar = renderFeedFilterBar({
+      doc: document,
+      folders: [{ id: 'f1', label: 'Tech', color: 'blue', icon: '' }],
+      activeFolderId: 'f1',
+      stats: { total: 1, visible: 1, hidden: 0 },
+    })
+
+    renderFilteredFeedGrid({
+      doc: document,
+      bar,
+      activeFolderId: 'f1',
+      videos: [
+        {
+          videoId: 'v_ctrl_1',
+          title: 'Control Char Redirect',
+          url: '/\t/evil.example.com/phish',
+          thumbnail: 'https://i.ytimg.com/vi/v_ctrl_1/hqdefault.jpg',
+          channelId: 'UC_CTRL',
+          channelName: 'Channel',
+          channelUrl: '/\n/evil.example.com/ch',
+          channelAvatar: 'https://i.ytimg.com/vi/v_ctrl_1/hqdefault.jpg',
+        },
+      ],
+    })
+
+    expect(document.querySelector('.tz-thumb-link').getAttribute('href')).toBe(
+      '/watch?v=v_ctrl_1'
+    )
+    expect(document.querySelector('.tz-video-title').getAttribute('href')).toBe(
+      '/watch?v=v_ctrl_1'
+    )
+    expect(
+      document.querySelector('.tz-channel-name').getAttribute('href')
+    ).toBe('/channel/UC_CTRL')
+    expect(document.querySelector('.tz-avatar-link').getAttribute('href')).toBe(
+      '/channel/UC_CTRL'
+    )
+  })
+
+  it('blocks protocol-relative external redirects in parseChannelRssXml link href', () => {
+    const maliciousXml = `<?xml version="1.0" encoding="UTF-8"?>
+      <feed xmlns:yt="urn:youtube" xmlns="urn:atom">
+        <entry>
+          <yt:videoId>vid_xss_1</yt:videoId>
+          <yt:channelId>UC_TEST_1</yt:channelId>
+          <title>Test Video</title>
+          <link rel="alternate" href="https://www.youtube.com//evil.example.com/channel/UC1"/>
+          <author><name>Channel</name></author>
+          <published>2026-12-20T12:00:00+00:00</published>
+        </entry>
+      </feed>`
+
+    const videos = parseChannelRssXml(maliciousXml, 'UC_TEST_1', 'en')
+    expect(videos).toHaveLength(1)
+    expect(videos[0].url.startsWith('//')).toBe(false)
+    expect(videos[0].url).toBe('/watch?v=vid_xss_1')
+  })
+
+  it('sanitizes javascript: URLs in video and channel anchors in renderFilteredFeedGrid', () => {
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML =
+      '<ytd-browse page-subtype="subscriptions"><ytd-rich-grid-renderer></ytd-rich-grid-renderer></ytd-browse>'
+
+    const bar = renderFeedFilterBar({
+      doc: document,
+      folders: [{ id: 'f1', label: 'Tech', color: 'blue', icon: '' }],
+      activeFolderId: 'f1',
+      stats: { total: 1, visible: 1, hidden: 0 },
+    })
+
+    const avatar =
+      'https://www.gstatic.com/youtube/img/channels/default_profile_picture_default.png'
+    renderFilteredFeedGrid({
+      doc: document,
+      bar,
+      activeFolderId: 'f1',
+      videos: [
+        {
+          videoId: 'v123',
+          title: 'Malicious Card',
+          url: 'javascript:alert(1)',
+          thumbnail: avatar,
+          channelId: 'UC123',
+          channelName: 'Attacker',
+          channelUrl: 'javascript:alert(1)',
+          channelAvatar: avatar,
+        },
+      ],
+    })
+
+    expect(
+      document.querySelector('.tz-thumb-link').getAttribute('href')
+    ).not.toMatch(/^javascript:/i)
+    expect(
+      document.querySelector('.tz-video-title').getAttribute('href')
+    ).not.toMatch(/^javascript:/i)
+    expect(
+      document.querySelector('.tz-channel-name').getAttribute('href')
+    ).not.toMatch(/^javascript:/i)
+    expect(
+      document.querySelector('.tz-avatar-link').getAttribute('href')
+    ).not.toMatch(/^javascript:/i)
+  })
+
+  it('ignores chrome.storage.onChanged mutations from another GAIA account', async () => {
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML =
+      '<ytd-browse page-subtype="subscriptions"><ytd-rich-grid-renderer></ytd-rich-grid-renderer></ytd-browse>'
+
+    global.window.ytcfg = {
+      data_: {
+        INNERTUBE_CONTEXT: { user: { onBehalfOfUser: 'GAIA_USER_A' } },
+      },
+    }
+
+    const storageListeners = []
+    chrome.runtime.id = 'ext_test_id'
+    chrome.storage.onChanged = {
+      addListener: vi.fn((fn) => storageListeners.push(fn)),
+      removeListener: vi.fn(),
+    }
+
+    const syncGetSpy = chrome.storage.sync.get.mockImplementation(
+      async (key) => {
+        if (key === `GAIA_USER_A_${STORAGE_KEYS.FOLDERS}`) {
+          return {
+            [key]: {
+              root: [
+                {
+                  id: 'f_shared_id',
+                  type: 'folder',
+                  name: 'User A Folder',
+                  children: ['UC_USER_A_1'],
+                },
+              ],
+              uncategorized: [],
+            },
+          }
+        }
+        return {}
+      }
+    )
+    chrome.storage.local.get.mockResolvedValue({})
+
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      text: async () =>
+        '<?xml version="1.0" encoding="UTF-8"?><feed xmlns="urn:atom"></feed>',
+    }))
+
+    try {
+      const controller = createSubscriptionsFeedController({
+        fetchImpl: fetchMock,
+      })
+      controller.start()
+      await new Promise((r) => setTimeout(r, 20))
+
+      expect(storageListeners.length).toBeGreaterThan(0)
+      fetchMock.mockClear()
+
+      await storageListeners[0](
+        {
+          [`GAIA_USER_B_${STORAGE_KEYS.FEED_FILTER}`]: {
+            oldValue: null,
+            newValue: 'f_shared_id',
+          },
+        },
+        'local'
+      )
+      await new Promise((r) => setTimeout(r, 20))
+
+      const activeChip = document.querySelector(
+        '#tube-zenify-feed-filter-bar button.tz-chip[aria-pressed="true"]'
+      )
+      expect(activeChip?.dataset.folderId).toBe('')
+      expect(fetchMock).not.toHaveBeenCalled()
+    } finally {
+      global.window.ytcfg = undefined
+      syncGetSpy.mockReset()
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('does not match Object.prototype keys in buildChannelMatcher when channelsMap is empty', () => {
+    const matcher = buildChannelMatcher(['toString', 'constructor'], {})
+    expect(matcher.names.size).toBe(0)
+    expect(
+      doesVideoMatch(
+        {
+          videoId: 'VID_UNRELATED',
+          channelId: 'UC_UNRELATED',
+          channelName: 'toString',
+          channelUrl: '/channel/UC_UNRELATED',
+        },
+        matcher
+      )
+    ).toBe(false)
+  })
+
+  it('rejects non-HTTPS thumbnail and avatar image URLs in renderFilteredFeedGrid', () => {
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML =
+      '<ytd-browse page-subtype="subscriptions"><ytd-rich-grid-renderer></ytd-rich-grid-renderer></ytd-browse>'
+
+    const bar = renderFeedFilterBar({
+      doc: document,
+      folders: [{ id: 'f1', label: 'Tech', color: 'blue', icon: '' }],
+      activeFolderId: 'f1',
+      stats: { total: 1, visible: 1, hidden: 0 },
+    })
+
+    renderFilteredFeedGrid({
+      doc: document,
+      bar,
+      activeFolderId: 'f1',
+      videos: [
+        {
+          videoId: 'v_img_1',
+          title: 'Insecure Media Card',
+          url: '/watch?v=v_img_1',
+          thumbnail: 'http://tracker.example.com/pixel.gif',
+          channelId: 'UC_IMG',
+          channelName: 'Channel',
+          channelUrl: '/channel/UC_IMG',
+          channelAvatar:
+            'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>',
+        },
+      ],
+    })
+
+    const thumbSrc = document
+      .querySelector('.tz-thumb-img')
+      ?.getAttribute('src')
+    expect(thumbSrc).toMatch(/^https:\/\//)
+    expect(document.querySelector('.tz-avatar-img')).toBeNull()
   })
 })

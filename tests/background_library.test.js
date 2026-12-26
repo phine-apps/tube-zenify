@@ -239,6 +239,23 @@ describe('Background Library', () => {
       expect(Object.keys(result.playlists)).toEqual(['PL_JAZZ'])
       expect(result.playlists['PL_JAZZ'].name).toBe('Saved Jazz')
     })
+
+    it('handles circular object graphs without overflowing the call stack', () => {
+      const cyclicData = {
+        gridPlaylistRenderer: {
+          playlistId: 'PL_CYCLE_1',
+          title: { simpleText: 'Cyclic Playlist' },
+        },
+      }
+      cyclicData.self = cyclicData
+
+      let result
+      expect(() => {
+        result = findPlaylistsAndContinuation(cyclicData)
+      }).not.toThrow()
+      expect(result.playlists.PL_CYCLE_1).toBeDefined()
+      expect(result.playlists.PL_CYCLE_1.name).toBe('Cyclic Playlist')
+    })
   })
 
   describe('fetchSidebarGuidePlaylists', () => {
@@ -293,6 +310,15 @@ describe('Background Library', () => {
     it('extracts window["ytInitialData"] assignments', () => {
       const html = `<script>window["ytInitialData"] = {"ok":true};</script>`
       expect(parseYtInitialData(html)).toEqual({ ok: true })
+    })
+
+    it('handles escaped quotes alongside }; inside JSON strings', () => {
+      const html =
+        '<script>var ytInitialData = {"title":"a }; \\"quoted\\" b","ok":true};</script>'
+      expect(parseYtInitialData(html)).toEqual({
+        title: 'a }; "quoted" b',
+        ok: true,
+      })
     })
   })
 

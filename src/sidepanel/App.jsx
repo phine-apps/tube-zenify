@@ -42,6 +42,8 @@ const MainLayout = () => {
     isLoaded,
     isMigrating,
     isLoginRequired,
+    isAutoSavePaused,
+    retryStorageLoad,
     retryConnection,
     openYouTube,
     reloadWithClear,
@@ -332,13 +334,25 @@ const MainLayout = () => {
               )}
             </span>
           </div>
-          <button
-            onClick={() => setStorageWarning(null)}
-            className="p-0.5 hover:bg-black/10 rounded transition-colors flex-shrink-0"
-            title={chrome.i18n.getMessage('dismiss') || 'Dismiss'}
-          >
-            <X size={12} />
-          </button>
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            {isAutoSavePaused && (
+              <button
+                type="button"
+                onClick={retryStorageLoad}
+                className="flex items-center gap-1 px-2 py-0.5 rounded bg-red-600 text-white font-semibold hover:bg-red-700 transition-colors"
+              >
+                <RefreshCw size={11} />
+                <span>{chrome.i18n.getMessage('actionRetry') || 'Retry'}</span>
+              </button>
+            )}
+            <button
+              onClick={() => setStorageWarning(null)}
+              className="p-0.5 hover:bg-black/10 rounded transition-colors flex-shrink-0"
+              title={chrome.i18n.getMessage('dismiss') || 'Dismiss'}
+            >
+              <X size={12} />
+            </button>
+          </div>
         </div>
       )}
 

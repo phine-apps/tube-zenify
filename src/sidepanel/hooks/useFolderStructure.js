@@ -24,12 +24,15 @@ export function validateFolderStructure(parsed) {
   }
 
   const MAX_DEPTH = 50
-  const validateNode = (node, depth = 0) => {
+  const validateNode = (node, depth = 0, allowFolders = true) => {
     if (depth > MAX_DEPTH) {
       throw new Error(`Structure too deep (max ${MAX_DEPTH} levels)`)
     }
 
     if (typeof node === 'string') {
+      if (!node.trim()) {
+        throw new Error('Invalid item ID: missing or empty')
+      }
       if (node.length > 200) {
         throw new Error('Invalid item ID: too long')
       }
@@ -41,17 +44,25 @@ export function validateFolderStructure(parsed) {
     }
 
     if (node.type === 'channel' || node.type === 'playlist') {
-      if (!node.id || typeof node.id !== 'string') {
+      if (!node.id || typeof node.id !== 'string' || !node.id.trim()) {
         throw new Error(`Invalid ${node.type}: missing or invalid id`)
       }
       if (node.id.length > 200) {
         throw new Error(`Invalid ${node.type} ID: too long`)
       }
     } else if (node.type === 'folder') {
-      if (!node.id || typeof node.id !== 'string') {
+      if (!allowFolders) {
+        throw new Error(
+          'Invalid structure: folders are not allowed in uncategorized'
+        )
+      }
+      if (!node.id || typeof node.id !== 'string' || !node.id.trim()) {
         throw new Error('Invalid folder: missing or invalid id')
       }
-      if (!node.name || typeof node.name !== 'string') {
+      if (node.id.trim() === 'root') {
+        throw new Error('Invalid folder: "root" is a reserved id')
+      }
+      if (!node.name || typeof node.name !== 'string' || !node.name.trim()) {
         throw new Error('Invalid folder: missing or invalid name')
       }
       if (node.name.length > 200) {
@@ -69,23 +80,23 @@ export function validateFolderStructure(parsed) {
       ) {
         throw new Error('Invalid folder icon')
       }
-      if (node.children) {
+      if (node.children !== undefined) {
         if (!Array.isArray(node.children)) {
           throw new Error('Invalid folder: children must be an array')
         }
         if (node.children.length > 10000) {
           throw new Error('Invalid folder: too many children (max 10000)')
         }
-        node.children.forEach((child) => validateNode(child, depth + 1))
+        node.children.forEach((child) => validateNode(child, depth + 1, true))
       }
     } else {
       throw new Error(`Invalid node type: ${node.type}`)
     }
   }
 
-  parsed.root.forEach((node) => validateNode(node))
+  parsed.root.forEach((node) => validateNode(node, 0, true))
   if (parsed.uncategorized) {
-    parsed.uncategorized.forEach((node) => validateNode(node))
+    parsed.uncategorized.forEach((node) => validateNode(node, 0, false))
   }
 
   const size = Storage.calculateSize(parsed)

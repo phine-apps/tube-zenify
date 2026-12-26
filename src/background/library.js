@@ -450,9 +450,11 @@ function extractPlaylistFromObject(obj) {
  */
 export const findPlaylistsAndContinuation = (
   obj,
-  results = { playlists: {}, continuation: null }
+  results = { playlists: {}, continuation: null },
+  visited = new WeakSet()
 ) => {
-  if (!obj || typeof obj !== 'object') return results
+  if (!obj || typeof obj !== 'object' || visited.has(obj)) return results
+  visited.add(obj)
 
   const extracted = extractPlaylistFromObject(obj)
   if (extracted) {
@@ -471,9 +473,9 @@ export const findPlaylistsAndContinuation = (
 
   Object.values(obj).forEach((val) => {
     if (Array.isArray(val)) {
-      val.forEach((v) => findPlaylistsAndContinuation(v, results))
-    } else if (typeof val === 'object') {
-      findPlaylistsAndContinuation(val, results)
+      val.forEach((v) => findPlaylistsAndContinuation(v, results, visited))
+    } else if (val && typeof val === 'object') {
+      findPlaylistsAndContinuation(val, results, visited)
     }
   })
 

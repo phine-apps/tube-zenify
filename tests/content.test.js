@@ -165,6 +165,27 @@ describe('Content Script Scraper', () => {
       expect(merged['UC2']).toBeDefined()
       expect(merged['UC2'].name).toBe('New Channel')
     })
+
+    it('does not collide with Object.prototype keys like toString', async () => {
+      const scraped = {
+        toString: {
+          id: 'toString',
+          name: 'toString',
+          icon: 'https://www.gstatic.com/youtube/img/channels/default_profile_picture_default.png',
+          isLive: false,
+          hasNewContent: false,
+        },
+      }
+
+      const { mergeChannels } = await import('../src/content/index')
+      const merged = mergeChannels({}, scraped)
+
+      expect(merged.toString).toBeDefined()
+      expect(merged.toString.id).toBe('toString')
+      expect(merged.toString.url).toBe(
+        'https://www.youtube.com/channel/toString'
+      )
+    })
   })
 
   describe('scrapePlaylists and mergePlaylists', () => {
@@ -327,6 +348,20 @@ describe('Content Script Scraper', () => {
       } finally {
         window.history.pushState({}, '', '/')
       }
+    })
+
+    it('continues past a null INNERTUBE_CONTEXT stub in the same script tag', async () => {
+      const { resolveYoutubeCredentials } = await import('../src/content/index')
+      document.body.innerHTML = `
+        <script>
+          var stub = {"INNERTUBE_CONTEXT":null};
+          ytcfg.set({"INNERTUBE_API_KEY":"KEY_STUB","INNERTUBE_CLIENT_VERSION":"2.3","INNERTUBE_CONTEXT":{"client":{"clientName":"WEB"},"user":{"onBehalfOfUser":"GAIA_STUB"}}});
+        </script>
+      `
+      window.history.pushState({}, '', '/')
+      const creds = await resolveYoutubeCredentials()
+      expect(creds.apiKey).toBe('KEY_STUB')
+      expect(creds.context?.user?.onBehalfOfUser).toBe('GAIA_STUB')
     })
   })
 })
