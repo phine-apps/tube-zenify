@@ -482,10 +482,11 @@ export function mergeChannels(fetched, scraped) {
       ) {
         return
       }
-      const normalizedName = scrapedChannel.name
-        ?.toLowerCase()
-        .replace(/\s+/g, ' ')
-        .trim()
+      const safeName =
+        typeof scrapedChannel.name === 'string' ? scrapedChannel.name : ''
+      const normalizedName = safeName
+        ? safeName.toLowerCase().replace(/\s+/g, ' ').trim()
+        : ''
       const canonicalId = hasOwn(merged, scrapedChannel.id)
         ? scrapedChannel.id
         : normalizedName
@@ -500,16 +501,18 @@ export function mergeChannels(fetched, scraped) {
           hasNewContent:
             merged[canonicalId].hasNewContent || scrapedChannel.hasNewContent,
           // Preserve API name/icon when present; fall back to scraped values
-          name: merged[canonicalId].name || scrapedChannel.name,
+          name: merged[canonicalId].name || safeName,
           icon: merged[canonicalId].icon || scrapedChannel.icon,
         }
       } else {
         // Add as new (this handles handles that didn't match any fetched ID)
+        const fallbackUrl = scrapedChannel.id.startsWith('@')
+          ? `https://www.youtube.com/${scrapedChannel.id}`
+          : `https://www.youtube.com/channel/${scrapedChannel.id}`
         merged[scrapedChannel.id] = {
           ...scrapedChannel,
-          url:
-            scrapedChannel.url ||
-            `https://www.youtube.com/channel/${scrapedChannel.id}`,
+          name: safeName,
+          url: scrapedChannel.url || fallbackUrl,
         }
         if (normalizedName) {
           nameToId[normalizedName] = scrapedChannel.id
@@ -539,7 +542,7 @@ export function mergePlaylists(fetched, scraped) {
     if (Object.prototype.hasOwnProperty.call(merged, item.id)) {
       merged[item.id] = {
         ...merged[item.id],
-        name: item.name || merged[item.id].name,
+        name: merged[item.id].name || item.name,
         icon: merged[item.id].icon || item.icon || '',
         videoCount: merged[item.id].videoCount || item.videoCount || '',
       }

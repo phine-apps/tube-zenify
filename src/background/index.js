@@ -261,6 +261,8 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     const isClearAndScrape = request.action === 'CLEAR_AND_SCRAPE'
     safeSendRuntimeMessage({ action: 'SET_CONNECTING' })
 
+    let tabScrapeSucceeded = false
+
     const runCachedFetch = () => {
       chrome.storage.local.get(['yt_credentials'], async (result) => {
         const creds = result?.yt_credentials
@@ -292,6 +294,13 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
               }
             })
             .catch((e) => {
+              if (tabScrapeSucceeded) {
+                console.warn(
+                  'TubeZenify: Cached background fetch failed after tab scrape succeeded',
+                  e
+                )
+                return
+              }
               console.error('TubeZenify: Background fetch failed', e)
               safeSendRuntimeMessage({
                 action: 'CONNECTION_ERROR',
@@ -385,6 +394,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
                   })
                   return
                 }
+                tabScrapeSucceeded = true
                 safeSendRuntimeMessage({
                   action: 'CHANNELS_UPDATED',
                   channels: response.channels || {},

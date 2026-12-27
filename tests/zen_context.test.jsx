@@ -805,4 +805,73 @@ describe('ZenContext & useFolderStructure Integration', () => {
     })
     expect(saveFeedFilterSpy).toHaveBeenCalledWith('GAIA_USER_1', null)
   })
+
+  it('falls back to secondary/active YouTube tab when first tab fails GET_GAIA_ID (Regression: Medium #8)', async () => {
+    chrome.tabs.query.mockResolvedValue([
+      { id: 10, active: false, url: 'https://www.youtube.com/watch?v=dead' },
+      { id: 20, active: true, url: 'https://www.youtube.com/' },
+    ])
+    chrome.tabs.sendMessage.mockImplementation((tabId, msg, cb) => {
+      if (msg.action !== 'GET_GAIA_ID') return
+      if (tabId === 10) {
+        chrome.runtime.lastError = { message: 'Tab discarded' }
+        cb(undefined)
+        chrome.runtime.lastError = null
+      } else {
+        cb({ gaiaId: 'GAIA_ACTIVE_TAB' })
+      }
+    })
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(latestZen.isCloudSyncActive).toBe(true)
+    })
+    expect(Storage.getFolders).toHaveBeenCalledWith('GAIA_ACTIVE_TAB')
+  })
+
+  it('uses combined totalSize from Storage.saveFolders for 80% storage warning (Regression: Medium #9)', async () => {
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+    })
+
+    // Wait for initial mount auto-saves to settle
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 600))
+    })
+
+    // Now only channels auto-save runs, returning combined totalSize > 80% (90KB)
+    Storage.saveFolders.mockResolvedValue({
+      saved: true,
+      size: 50000,
+      totalSize: 90000,
+      warning: true,
+    })
+
+    act(() => {
+      latestZen.createFolder('Big Folder')
+    })
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 600))
+    })
+
+    expect(latestZen.storageWarning).toEqual(
+      expect.objectContaining({
+        error: false,
+        size: 90000,
+      })
+    )
+  })
 })

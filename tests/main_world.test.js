@@ -199,4 +199,43 @@ describe('MAIN World Script (src/content/main-world.js)', () => {
       visitorData: 'VIS_1',
     })
   })
+
+  it('extracts string title when guideEntryRenderer uses runs-based title (Regression: Medium #5)', async () => {
+    const guide = document.createElement('ytd-guide-renderer')
+    guide.__data__ = {
+      sections: [
+        {
+          guideSubscriptionsSectionRenderer: {
+            items: [
+              {
+                guideEntryRenderer: {
+                  channelId: '@RunsChannel',
+                  title: { runs: [{ text: 'Runs ' }, { text: 'Channel' }] },
+                  thumbnail: {
+                    thumbnails: [{ url: 'https://yt3.ggpht.com/avatar.jpg' }],
+                  },
+                },
+              },
+            ],
+          },
+        },
+      ],
+    }
+    document.body.appendChild(guide)
+
+    const result = await requestMainWorld(
+      'TUBE_ZENIFY_REQUEST_GUIDE_DATA',
+      'TUBE_ZENIFY_RESPONSE_GUIDE_DATA'
+    )
+
+    expect(result).toEqual([
+      {
+        id: '@RunsChannel',
+        name: 'Runs Channel',
+        icon: 'https://yt3.ggpht.com/avatar.jpg',
+        isLive: false,
+        hasNewContent: false,
+      },
+    ])
+  })
 })

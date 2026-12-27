@@ -220,4 +220,47 @@ describe('Background Service Worker (src/background/index.js)', () => {
     expect(() => onMessageHandler(null, {}, vi.fn())).not.toThrow()
     expect(() => onMessageHandler('invalid', {}, vi.fn())).not.toThrow()
   })
+
+  it('does not emit CONNECTION_ERROR when cached fetch fails after tab scrape already succeeded (Regression: Medium #6)', async () => {
+    let rejectCachedFetch
+    global.fetch.mockImplementation(
+      () =>
+        new Promise((_res, rej) => {
+          rejectCachedFetch = rej
+        })
+    )
+
+    chrome.storage.local.get.mockImplementation((_keys, cb) =>
+      cb({
+        yt_credentials: {
+          apiKey: 'STALE_KEY',
+          context: { client: { clientName: 'WEB' } },
+          clientVersion: '2.0',
+          gaiaId: 'GAIA_1',
+        },
+      })
+    )
+    chrome.tabs.query.mockImplementation((_q, cb) =>
+      cb([{ id: 15, active: true, url: 'https://www.youtube.com/' }])
+    )
+    chrome.tabs.sendMessage.mockImplementation((_tabId, _msg, cb) => {
+      cb({
+        channels: { UC1: { id: 'UC1', name: 'Healthy Channel' } },
+        playlists: {},
+        isLoggedIn: true,
+        gaiaId: 'GAIA_1',
+      })
+    })
+
+    onMessageHandler({ action: 'START_SCRAPE' }, {}, vi.fn())
+
+    await vi.waitFor(() => expect(rejectCachedFetch).toBeTypeOf('function'))
+    rejectCachedFetch(new Error('Stale cached credentials network error'))
+    await new Promise((r) => setTimeout(r, 20))
+
+    const errorCalls = chrome.runtime.sendMessage.mock.calls.filter(
+      ([msg]) => msg?.action === 'CONNECTION_ERROR'
+    )
+    expect(errorCalls).toHaveLength(0)
+  })
 })

@@ -186,6 +186,26 @@ describe('Content Script Scraper', () => {
         'https://www.youtube.com/channel/toString'
       )
     })
+
+    it('builds /@handle URL for handle IDs and tolerates non-string scraped name (Regression: Medium #5)', async () => {
+      const { mergeChannels } = await import('../src/content/index')
+      const merged = mergeChannels({}, [
+        {
+          id: '@MyCreator',
+          name: 'My Creator',
+          icon: 'https://example.com/icon.jpg',
+        },
+        {
+          id: 'UC_BAD_NAME',
+          name: { runs: [{ text: 'Object Name' }] },
+          icon: 'https://example.com/icon.jpg',
+        },
+      ])
+
+      expect(merged['@MyCreator'].url.endsWith('/@MyCreator')).toBe(true)
+      expect(merged['@MyCreator'].url.includes('/channel/')).toBe(false)
+      expect(merged['UC_BAD_NAME'].name).toBe('')
+    })
   })
 
   describe('scrapePlaylists and mergePlaylists', () => {
@@ -250,7 +270,7 @@ describe('Content Script Scraper', () => {
       }
     })
 
-    it('merges fetched and scraped playlists preserving icons', async () => {
+    it('merges fetched and scraped playlists preserving API title and falling back to scraped icon/title (Regression: Medium #7)', async () => {
       const { mergePlaylists } = await import('../src/content/index')
       const merged = mergePlaylists(
         {
@@ -260,12 +280,22 @@ describe('Content Script Scraper', () => {
             icon: '',
             url: 'https://www.youtube.com/playlist?list=PL1',
           },
+          PL_NONAME: {
+            id: 'PL_NONAME',
+            name: '',
+            icon: '',
+          },
         },
         {
           PL1: {
             id: 'PL1',
-            name: 'Scraped Title',
+            name: 'Noisy DOM Text\nView full playlist',
             icon: 'https://i.ytimg.com/vi/1/default.jpg',
+          },
+          PL_NONAME: {
+            id: 'PL_NONAME',
+            name: 'Fallback Scraped Title',
+            icon: '',
           },
           PL2: {
             id: 'PL2',
@@ -275,8 +305,9 @@ describe('Content Script Scraper', () => {
         }
       )
 
-      expect(merged['PL1'].name).toBe('Scraped Title')
+      expect(merged['PL1'].name).toBe('Fetched Title')
       expect(merged['PL1'].icon).toBe('https://i.ytimg.com/vi/1/default.jpg')
+      expect(merged['PL_NONAME'].name).toBe('Fallback Scraped Title')
       expect(merged['PL2'].url).toBe(
         'https://www.youtube.com/playlist?list=PL2'
       )

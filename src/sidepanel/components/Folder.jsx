@@ -207,7 +207,11 @@ const Folder = ({ folder }) => {
     selectFolder(folder.id === selectedFolderId ? null : folder.id)
   }
 
+  const isSubmittingRenameRef = useRef(false)
+
   const handleRename = () => {
+    if (isSubmittingRenameRef.current) return
+    isSubmittingRenameRef.current = true
     if (editName.trim() && editName.trim() !== folder.name) {
       renameFolder(folder.id, editName.trim())
     } else {
@@ -220,6 +224,7 @@ const Folder = ({ folder }) => {
     if (e.key === 'Enter') {
       handleRename()
     } else if (e.key === 'Escape') {
+      isSubmittingRenameRef.current = true
       setEditName(folder.name)
       setIsEditing(false)
     }
@@ -360,6 +365,7 @@ const Folder = ({ folder }) => {
                 title={chrome.i18n.getMessage('renameFolder') || 'Rename'}
                 onClick={(e) => {
                   e.stopPropagation()
+                  isSubmittingRenameRef.current = false
                   setEditName(folder.name)
                   setIsEditing(true)
                 }}

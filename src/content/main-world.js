@@ -92,9 +92,7 @@
         const id =
           item.channelId || item.navigationEndpoint?.browseEndpoint?.browseId
         const title =
-          item.formattedTitle?.simpleText ||
-          item.title?.simpleText ||
-          item.title
+          extractText(item.formattedTitle) || extractText(item.title)
 
         if (!id || !title || seen.has(id)) return
 

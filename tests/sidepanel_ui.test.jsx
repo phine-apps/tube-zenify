@@ -298,4 +298,48 @@ describe('Sidepanel UI Integration', () => {
       expect(queryByText('errorLoadFolders')).not.toBeInTheDocument()
     })
   })
+
+  it('shows duplicate folder rename alert only once when Enter triggers blur (Regression: Medium #10)', async () => {
+    Storage.getFolders.mockResolvedValue({
+      root: [
+        {
+          id: 'f_gaming',
+          type: 'folder',
+          name: 'Gaming',
+          expanded: true,
+          children: [],
+        },
+        {
+          id: 'f_music',
+          type: 'folder',
+          name: 'Music',
+          expanded: true,
+          children: [],
+        },
+      ],
+      uncategorized: [],
+    })
+
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    const { getByText, getByDisplayValue } = render(<App />)
+
+    await waitFor(() => {
+      expect(getByText('Gaming')).toBeInTheDocument()
+      expect(getByText('Music')).toBeInTheDocument()
+    })
+
+    const renameButtons = document.querySelectorAll(
+      'button[title="renameFolder"]'
+    )
+    fireEvent.click(renameButtons[0])
+    const renameInput = getByDisplayValue('Gaming')
+    fireEvent.change(renameInput, { target: { value: 'Music' } })
+
+    // Simulate Enter followed immediately by blur (as happens when alert() steals focus)
+    fireEvent.keyDown(renameInput, { key: 'Enter' })
+    fireEvent.blur(renameInput)
+
+    expect(alertSpy).toHaveBeenCalledTimes(1)
+    alertSpy.mockRestore()
+  })
 })
