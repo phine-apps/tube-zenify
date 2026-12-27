@@ -248,10 +248,12 @@ async function saveShardedFolders(
     await chrome.storage.sync.remove(keysToRemove)
   }
 
+  const totalSize = size + peerSize
   return {
     saved: true,
     size,
-    warning: size + peerSize > warningThreshold,
+    totalSize,
+    warning: totalSize > warningThreshold,
   }
 }
 

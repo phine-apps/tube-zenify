@@ -92,32 +92,39 @@ export function filterAndSortTree(
   const safeStructure = structure || { root: [], uncategorized: [] }
   const term = searchTerm.trim().toLowerCase()
   const effectiveStatusFilter = activeTab === 'channels' ? statusFilter : 'all'
-  const hasActiveFilter = Boolean(term) || effectiveStatusFilter !== 'all'
+  const processList = (list, bypassTerm = false) => {
+    const activeTerm = bypassTerm ? '' : term
+    const hasFilter = Boolean(activeTerm) || effectiveStatusFilter !== 'all'
 
-  const matchesLeaf = (node) => {
-    const item = getOwnItem(itemsMap, getNodeId(node))
-    if (!item) return false
-    if (effectiveStatusFilter === 'live' && !item.isLive) return false
-    if (effectiveStatusFilter === 'new' && !item.hasNewContent) return false
-    if (term && !item.name?.toLowerCase().includes(term)) return false
-    return true
-  }
+    const matchesLeaf = (node) => {
+      const item = getOwnItem(itemsMap, getNodeId(node))
+      if (!item) return false
+      if (effectiveStatusFilter === 'live' && !item.isLive) return false
+      if (effectiveStatusFilter === 'new' && !item.hasNewContent) return false
+      if (activeTerm && !item.name?.toLowerCase().includes(activeTerm)) {
+        return false
+      }
+      return true
+    }
 
-  const processList = (list) => {
     const mapped = (list || [])
       .map((node) => {
         if (node && typeof node === 'object' && node.type === 'folder') {
-          const processedChildren = processList(node.children || [])
-          if (!hasActiveFilter) {
+          const folderNameMatches =
+            effectiveStatusFilter === 'all' &&
+            Boolean(activeTerm) &&
+            node.name?.toLowerCase().includes(activeTerm)
+
+          const processedChildren = processList(
+            node.children || [],
+            bypassTerm || folderNameMatches
+          )
+
+          if (!hasFilter) {
             return sortBy === 'manual'
               ? node
               : { ...node, children: processedChildren }
           }
-
-          const folderNameMatches =
-            effectiveStatusFilter === 'all' &&
-            Boolean(term) &&
-            node.name?.toLowerCase().includes(term)
 
           if (processedChildren.length > 0 || folderNameMatches) {
             return {
@@ -129,7 +136,7 @@ export function filterAndSortTree(
           return null
         }
 
-        if (!hasActiveFilter) return node
+        if (!hasFilter) return node
         return matchesLeaf(node) ? node : null
       })
       .filter(Boolean)

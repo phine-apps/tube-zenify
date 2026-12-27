@@ -2,6 +2,7 @@ import { Identity, extractBalancedJsonObject } from '../utils/identity.js'
 import { SYSTEM_PLAYLIST_IDS } from '../utils/constants.js'
 import {
   fetchPlaylistsPipeline,
+  normalizePlaylistId,
   sanitizeApiKey,
 } from '../background/library.js'
 import { createSubscriptionsFeedController } from './feedFilter.js'
@@ -123,11 +124,24 @@ export function scrapePlaylists() {
     pathname.startsWith('/feed/playlists') ||
     pathname.startsWith('/feed/library')
 
-  const items = document.querySelectorAll(
-    'ytd-guide-entry-renderer, ytd-grid-playlist-renderer, ytd-playlist-renderer, yt-lockup-view-model'
-  )
+  // Only scrape page-body playlist renderers on /feed/playlists or /feed/library.
+  // On /watch, /results, Home, or other channels, those renderers belong to
+  // unrelated third-party playlists or stale hidden SPA pages.
+  const selector = isPlaylistsFeedPage
+    ? 'ytd-guide-entry-renderer, ytd-grid-playlist-renderer, ytd-playlist-renderer, yt-lockup-view-model'
+    : 'ytd-guide-entry-renderer'
+
+  const items = document.querySelectorAll(selector)
 
   items.forEach((item) => {
+    if (
+      item.closest(
+        'ytd-browse[hidden], ytd-search[hidden], ytd-watch-flexy[hidden]'
+      )
+    ) {
+      return
+    }
+
     const anchor =
       item.querySelector('a[href*="/playlist?list="]') ||
       item.querySelector('a[href*="list="]') ||
@@ -141,15 +155,16 @@ export function scrapePlaylists() {
     const isFeedWatchPlaylist = isPlaylistsFeedPage && href.includes('list=')
     if (!isPlaylistUrl && !isFeedWatchPlaylist) return
 
-    let listId = null
+    let rawListId = null
     try {
       const urlObj = new URL(href, 'https://www.youtube.com')
-      listId = urlObj.searchParams.get('list')
+      rawListId = urlObj.searchParams.get('list')
     } catch (_e) {
       return
     }
 
-    if (!listId || SYSTEM_PLAYLIST_IDS.has(listId)) return
+    const listId = normalizePlaylistId(rawListId)
+    if (!listId) return
 
     const titleEl =
       item.querySelector('.title') ||
@@ -467,10 +482,11 @@ export function mergeChannels(fetched, scraped) {
       ) {
         return
       }
-      const normalizedName = scrapedChannel.name
-        ?.toLowerCase()
-        .replace(/\s+/g, ' ')
-        .trim()
+      const safeName =
+        typeof scrapedChannel.name === 'string' ? scrapedChannel.name : ''
+      const normalizedName = safeName
+        ? safeName.toLowerCase().replace(/\s+/g, ' ').trim()
+        : ''
       const canonicalId = hasOwn(merged, scrapedChannel.id)
         ? scrapedChannel.id
         : normalizedName
@@ -485,16 +501,18 @@ export function mergeChannels(fetched, scraped) {
           hasNewContent:
             merged[canonicalId].hasNewContent || scrapedChannel.hasNewContent,
           // Preserve API name/icon when present; fall back to scraped values
-          name: merged[canonicalId].name || scrapedChannel.name,
+          name: merged[canonicalId].name || safeName,
           icon: merged[canonicalId].icon || scrapedChannel.icon,
         }
       } else {
         // Add as new (this handles handles that didn't match any fetched ID)
+        const fallbackUrl = scrapedChannel.id.startsWith('@')
+          ? `https://www.youtube.com/${scrapedChannel.id}`
+          : `https://www.youtube.com/channel/${scrapedChannel.id}`
         merged[scrapedChannel.id] = {
           ...scrapedChannel,
-          url:
-            scrapedChannel.url ||
-            `https://www.youtube.com/channel/${scrapedChannel.id}`,
+          name: safeName,
+          url: scrapedChannel.url || fallbackUrl,
         }
         if (normalizedName) {
           nameToId[normalizedName] = scrapedChannel.id
@@ -524,7 +542,7 @@ export function mergePlaylists(fetched, scraped) {
     if (Object.prototype.hasOwnProperty.call(merged, item.id)) {
       merged[item.id] = {
         ...merged[item.id],
-        name: item.name || merged[item.id].name,
+        name: merged[item.id].name || item.name,
         icon: merged[item.id].icon || item.icon || '',
         videoCount: merged[item.id].videoCount || item.videoCount || '',
       }
@@ -671,6 +689,54 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
   }
 })
 
+export function notifySyncedLibraryData({
+  channels,
+  playlists,
+  isLoggedIn,
+  gaiaId,
+}) {
+  if (!chrome.runtime?.id) return
+
+  const safeSend = (payload) => {
+    try {
+      const maybePromise = chrome.runtime.sendMessage(payload)
+      if (maybePromise && typeof maybePromise.catch === 'function') {
+        maybePromise.catch(() => {
+          // Ignore if sidepanel is closed
+        })
+      }
+    } catch (_e) {
+      // Ignore runtime unavailable errors
+    }
+  }
+
+  if (!isLoggedIn) {
+    safeSend({
+      action: 'CONNECTION_ERROR',
+      error:
+        chrome.i18n?.getMessage?.('statusLoginRequired') ||
+        'Login to YouTube required.',
+      isLoginRequired: true,
+    })
+    return
+  }
+
+  safeSend({
+    action: 'CHANNELS_UPDATED',
+    channels: channels || {},
+    isLoggedIn,
+    gaiaId,
+  })
+
+  if (playlists && Object.keys(playlists).length > 0) {
+    safeSend({
+      action: 'PLAYLISTS_UPDATED',
+      playlists,
+      gaiaId,
+    })
+  }
+}
+
 // Setup MutationObserver to detect when the guide is loaded/changed
 let debounceTimer
 const syncChannels = () => {
@@ -680,33 +746,8 @@ const syncChannels = () => {
   clearTimeout(debounceTimer)
   debounceTimer = setTimeout(async () => {
     try {
-      const { channels, playlists, isLoggedIn, gaiaId } =
-        await gatherAllLibraryData()
-
-      if (Object.keys(channels).length > 0) {
-        chrome.runtime
-          .sendMessage({
-            action: 'CHANNELS_UPDATED',
-            channels,
-            isLoggedIn,
-            gaiaId,
-          })
-          .catch(() => {
-            // Ignore if sidepanel is closed
-          })
-      }
-
-      if (Object.keys(playlists).length > 0) {
-        chrome.runtime
-          .sendMessage({
-            action: 'PLAYLISTS_UPDATED',
-            playlists,
-            gaiaId,
-          })
-          .catch(() => {
-            // Ignore if sidepanel is closed
-          })
-      }
+      const data = await gatherAllLibraryData()
+      notifySyncedLibraryData(data)
     } catch (e) {
       console.error('TubeZenify: syncChannels failed', e)
     }

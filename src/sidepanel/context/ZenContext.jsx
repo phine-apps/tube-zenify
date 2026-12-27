@@ -168,24 +168,42 @@ export const ZenProvider = ({ children }) => {
         if (cancelled) return
 
         if (tabs.length > 0) {
-          chrome.tabs.sendMessage(
-            tabs[0].id,
-            { action: 'GET_GAIA_ID' },
-            (response) => {
-              if (cancelled) return
-              if (chrome.runtime.lastError || !response || !response.gaiaId) {
-                if (retryCount < maxRetries) {
-                  retryCount++
-                  retryTimer = setTimeout(initializeUserId, 1500)
-                  return
-                }
-                setUserId(getFallbackUserId())
+          const orderedTabs = [...tabs].sort((a, b) => {
+            if (Boolean(a.active) !== Boolean(b.active)) {
+              return a.active ? -1 : 1
+            }
+            const aWatch = a.url?.includes('/watch') ? 1 : 0
+            const bWatch = b.url?.includes('/watch') ? 1 : 0
+            return aWatch - bWatch
+          })
+
+          const tryTab = (index) => {
+            if (cancelled) return
+            if (index >= orderedTabs.length) {
+              if (retryCount < maxRetries) {
+                retryCount++
+                retryTimer = setTimeout(initializeUserId, 1500)
                 return
               }
-
-              setUserId(response.gaiaId)
+              setUserId(getFallbackUserId())
+              return
             }
-          )
+
+            chrome.tabs.sendMessage(
+              orderedTabs[index].id,
+              { action: 'GET_GAIA_ID' },
+              (response) => {
+                if (cancelled) return
+                if (chrome.runtime.lastError || !response || !response.gaiaId) {
+                  tryTab(index + 1)
+                  return
+                }
+                setUserId(response.gaiaId)
+              }
+            )
+          }
+
+          tryTab(0)
         } else {
           setUserId(getFallbackUserId())
         }
@@ -378,10 +396,9 @@ export const ZenProvider = ({ children }) => {
   const isAnyAutoSavePaused =
     autoSavePaused.channels || autoSavePaused.playlists
 
-  const updateStorageWarningFromSizes = useCallback(
-    (chSize, plSize) => {
+  const updateStorageWarningFromTotal = useCallback(
+    (totalSize) => {
       if (isAnyAutoSavePaused) return
-      const totalSize = chSize + plSize
       if (totalSize > SYNC_LIMIT * 0.8) {
         setStorageWarning({
           error: false,
@@ -405,11 +422,12 @@ export const ZenProvider = ({ children }) => {
     const save = async () => {
       try {
         const result = await Storage.saveFolders(userId, channelStructure)
-        lastSizesRef.current.ch = result.size
-        updateStorageWarningFromSizes(
-          lastSizesRef.current.ch,
-          lastSizesRef.current.pl
-        )
+        const totalSize =
+          typeof result?.totalSize === 'number'
+            ? result.totalSize
+            : (result?.size || 0) + lastSizesRef.current.pl
+        lastSizesRef.current.ch = result?.size || 0
+        updateStorageWarningFromTotal(totalSize)
       } catch (e) {
         console.error('Failed to save folders', e)
         setStorageWarning({
@@ -427,7 +445,7 @@ export const ZenProvider = ({ children }) => {
     isLoaded,
     isMigrating,
     autoSavePaused.channels,
-    updateStorageWarningFromSizes,
+    updateStorageWarningFromTotal,
   ])
 
   // Auto-save playlist folder structure
@@ -440,11 +458,12 @@ export const ZenProvider = ({ children }) => {
           userId,
           playlistStructure
         )
-        lastSizesRef.current.pl = result.size
-        updateStorageWarningFromSizes(
-          lastSizesRef.current.ch,
-          lastSizesRef.current.pl
-        )
+        const totalSize =
+          typeof result?.totalSize === 'number'
+            ? result.totalSize
+            : lastSizesRef.current.ch + (result?.size || 0)
+        lastSizesRef.current.pl = result?.size || 0
+        updateStorageWarningFromTotal(totalSize)
       } catch (e) {
         console.error('Failed to save playlist folders', e)
         setStorageWarning({
@@ -462,7 +481,7 @@ export const ZenProvider = ({ children }) => {
     isLoaded,
     isMigrating,
     autoSavePaused.playlists,
-    updateStorageWarningFromSizes,
+    updateStorageWarningFromTotal,
   ])
 
   // Auto-save channels metadata (local storage)
@@ -506,6 +525,7 @@ export const ZenProvider = ({ children }) => {
           userIdRef.current = gaiaId
           setUserId(gaiaId)
           if (switched) {
+            lastSizesRef.current = { ch: 0, pl: 0 }
             setLoadedUserId(null)
             setChannelStructure(EMPTY_STRUCTURE())
             setPlaylistStructure(EMPTY_STRUCTURE())

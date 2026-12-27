@@ -887,4 +887,86 @@ describe('Subscriptions Feed Filter', () => {
     expect(thumbSrc).toMatch(/^https:\/\//)
     expect(document.querySelector('.tz-avatar-img')).toBeNull()
   })
+
+  it('does not wipe persisted FEED_FILTER when a non-subscriptions tab loads (Regression: High #1)', async () => {
+    const { Storage } = await import('../src/utils/storage')
+
+    window.history.pushState({}, '', '/watch?v=abc123')
+    chrome.runtime.id = 'test-ext-id'
+    chrome.storage.onChanged = {
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }
+    chrome.storage.local.get.mockResolvedValue({ zen_last_user_id: 'GAIA_1' })
+
+    vi.spyOn(Storage, 'getFolders').mockResolvedValue({
+      root: [{ id: 'f1', type: 'folder', name: 'Tech', children: ['UC_1'] }],
+      uncategorized: [],
+    })
+    vi.spyOn(Storage, 'getChannels').mockResolvedValue({
+      UC_1: { id: 'UC_1', name: 'Channel One' },
+    })
+    vi.spyOn(Storage, 'getFeedFilter').mockResolvedValue('f1')
+    const saveFeedFilterSpy = vi
+      .spyOn(Storage, 'saveFeedFilter')
+      .mockResolvedValue()
+
+    const controller = createSubscriptionsFeedController({
+      fetchImpl: vi.fn(),
+    })
+    await controller.refreshAll()
+
+    expect(saveFeedFilterSpy).not.toHaveBeenCalled()
+  })
+
+  it('does not adopt FEED_FILTER from storage.onChanged on a /watch tab or wipe it on subsequent navigation (Adversarial: High #1)', async () => {
+    const { Storage } = await import('../src/utils/storage')
+
+    window.history.pushState({}, '', '/watch?v=first')
+    let storageChangedListener = null
+    chrome.runtime.id = 'test-ext-id'
+    chrome.storage.onChanged = {
+      addListener: vi.fn((fn) => {
+        storageChangedListener = fn
+      }),
+      removeListener: vi.fn(),
+    }
+    chrome.storage.local.get.mockResolvedValue({
+      zen_last_user_id: 'GAIA_WATCH_ADV',
+    })
+
+    vi.spyOn(Storage, 'getFolders').mockResolvedValue({
+      root: [{ id: 'f1', type: 'folder', name: 'Tech', children: ['UC_1'] }],
+      uncategorized: [],
+    })
+    vi.spyOn(Storage, 'getChannels').mockResolvedValue({
+      UC_1: { id: 'UC_1', name: 'Channel One' },
+    })
+    vi.spyOn(Storage, 'getFeedFilter').mockResolvedValue(null)
+    const saveFeedFilterSpy = vi
+      .spyOn(Storage, 'saveFeedFilter')
+      .mockResolvedValue()
+
+    const controller = createSubscriptionsFeedController({
+      fetchImpl: vi.fn(),
+    })
+    controller.start()
+    await new Promise((r) => setTimeout(r, 20))
+
+    // Another /feed/subscriptions tab activates folder f1
+    await storageChangedListener(
+      { [`GAIA_WATCH_ADV_${STORAGE_KEYS.FEED_FILTER}`]: { newValue: 'f1' } },
+      'local'
+    )
+
+    // User navigates to another video on this /watch tab
+    window.history.pushState({}, '', '/watch?v=second')
+    window.dispatchEvent(new CustomEvent('yt-navigate-finish'))
+    await new Promise((r) => setTimeout(r, 20))
+
+    expect(saveFeedFilterSpy).not.toHaveBeenCalledWith(
+      'GAIA_WATCH_ADV',
+      expect.anything()
+    )
+  })
 })

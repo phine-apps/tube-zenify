@@ -261,6 +261,8 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     const isClearAndScrape = request.action === 'CLEAR_AND_SCRAPE'
     safeSendRuntimeMessage({ action: 'SET_CONNECTING' })
 
+    let tabScrapeSettled = false
+
     const runCachedFetch = () => {
       chrome.storage.local.get(['yt_credentials'], async (result) => {
         const creds = result?.yt_credentials
@@ -281,6 +283,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
             accountMeta
           )
             .then((channels) => {
+              if (tabScrapeSettled) return
               if (Object.keys(channels).length > 0) {
                 safeSendRuntimeMessage({
                   action: 'CHANNELS_UPDATED',
@@ -292,6 +295,13 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
               }
             })
             .catch((e) => {
+              if (tabScrapeSettled) {
+                console.warn(
+                  'TubeZenify: Cached background fetch failed after tab scrape settled',
+                  e
+                )
+                return
+              }
               console.error('TubeZenify: Background fetch failed', e)
               safeSendRuntimeMessage({
                 action: 'CONNECTION_ERROR',
@@ -308,6 +318,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
             accountMeta
           )
             .then((playlists) => {
+              if (tabScrapeSettled) return
               if (Object.keys(playlists).length > 0) {
                 safeSendRuntimeMessage({
                   action: 'PLAYLISTS_UPDATED',
@@ -376,6 +387,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
                   return
                 }
                 if (response.isLoggedIn === false) {
+                  tabScrapeSettled = true
                   safeSendRuntimeMessage({
                     action: 'CONNECTION_ERROR',
                     error:
@@ -385,6 +397,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
                   })
                   return
                 }
+                tabScrapeSettled = true
                 safeSendRuntimeMessage({
                   action: 'CHANNELS_UPDATED',
                   channels: response.channels || {},
