@@ -133,6 +133,32 @@ describe('Tree Filtering & Sorting', () => {
     )
     expect(result.uncategorized).toEqual([])
   })
+
+  it('preserves all children inside a folder when searching by folder name (Regression: High #4)', () => {
+    const filtered = filterAndSortTree(SAMPLE_TREE, SAMPLE_ITEMS, {
+      searchTerm: 'Zebra',
+      statusFilter: 'all',
+      sortBy: 'manual',
+      activeTab: 'channels',
+    })
+
+    expect(filtered.root).toHaveLength(1)
+    expect(filtered.root[0].id).toBe('f_1')
+    expect(filtered.root[0].expanded).toBe(true)
+    expect(filtered.root[0].children).toEqual(['UC_B', 'UC_A'])
+
+    // Nested folder under matching parent folder should also keep its children
+    const nestedFiltered = filterAndSortTree(SAMPLE_TREE, SAMPLE_ITEMS, {
+      searchTerm: 'Alpha Folder',
+      statusFilter: 'all',
+      sortBy: 'manual',
+      activeTab: 'channels',
+    })
+    expect(nestedFiltered.root).toHaveLength(1)
+    expect(nestedFiltered.root[0].id).toBe('f_2')
+    expect(nestedFiltered.root[0].children[0].id).toBe('f_sub')
+    expect(nestedFiltered.root[0].children[0].children).toEqual(['UC_L'])
+  })
 })
 
 describe('Batch Move & Folder Appearance', () => {

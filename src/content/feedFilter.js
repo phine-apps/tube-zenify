@@ -1727,9 +1727,6 @@ export function createSubscriptionsFeedController({
         activeFolderId = feedFilter || null
       } else {
         activeFolderId = null
-        if (feedFilter) {
-          Storage.saveFeedFilter(uid, null).catch(() => {})
-        }
       }
     } catch (e) {
       console.warn('TubeZenify: Failed to load feed filter state', e)

@@ -189,7 +189,7 @@ describe('Content Script Scraper', () => {
   })
 
   describe('scrapePlaylists and mergePlaylists', () => {
-    it('scrapes user playlists from DOM and ignores system playlists (WL/LL)', async () => {
+    it('scrapes user playlists from DOM and ignores system playlists (WL/LL) and hidden SPA pages', async () => {
       document.body.innerHTML = `
         <ytd-guide-section-renderer>
           <ytd-guide-entry-renderer>
@@ -201,32 +201,53 @@ describe('Content Script Scraper', () => {
           <ytd-guide-entry-renderer>
             <a href="/playlist?list=PL_CUSTOM_1"><span class="title">Chill Beats</span></a>
           </ytd-guide-entry-renderer>
+          <ytd-guide-entry-renderer>
+            <a href="/playlist?list=constructor"><span class="title">Reserved Key</span></a>
+          </ytd-guide-entry-renderer>
         </ytd-guide-section-renderer>
-        <ytd-grid-playlist-renderer>
-          <a href="/playlist?list=PL_GRID_2">
-            <img src="https://i.ytimg.com/vi/xyz/default.jpg">
-            <span id="video-title">Tech Talks</span>
-          </a>
-        </ytd-grid-playlist-renderer>
+        <ytd-browse>
+          <ytd-grid-playlist-renderer>
+            <a href="/playlist?list=PL_GRID_2">
+              <img src="https://i.ytimg.com/vi/xyz/default.jpg">
+              <span id="video-title">Tech Talks</span>
+            </a>
+          </ytd-grid-playlist-renderer>
+        </ytd-browse>
+        <ytd-browse hidden>
+          <ytd-grid-playlist-renderer>
+            <a href="/playlist?list=PL_HIDDEN_SPA">
+              <span id="video-title">Stale Hidden Playlist</span>
+            </a>
+          </ytd-grid-playlist-renderer>
+        </ytd-browse>
       `
 
       const { scrapePlaylists } = await import('../src/content/index')
-      const result = scrapePlaylists()
+      try {
+        window.history.pushState({}, '', '/feed/playlists')
+        const result = scrapePlaylists()
 
-      expect(result.playlists['WL']).toBeUndefined()
-      expect(result.playlists['LL']).toBeUndefined()
-      expect(result.playlists['PL_CUSTOM_1']).toEqual({
-        id: 'PL_CUSTOM_1',
-        name: 'Chill Beats',
-        icon: '',
-        url: 'https://www.youtube.com/playlist?list=PL_CUSTOM_1',
-      })
-      expect(result.playlists['PL_GRID_2']).toEqual({
-        id: 'PL_GRID_2',
-        name: 'Tech Talks',
-        icon: 'https://i.ytimg.com/vi/xyz/default.jpg',
-        url: 'https://www.youtube.com/playlist?list=PL_GRID_2',
-      })
+        expect(result.playlists['WL']).toBeUndefined()
+        expect(result.playlists['LL']).toBeUndefined()
+        expect(
+          Object.prototype.hasOwnProperty.call(result.playlists, 'constructor')
+        ).toBe(false)
+        expect(result.playlists['PL_HIDDEN_SPA']).toBeUndefined()
+        expect(result.playlists['PL_CUSTOM_1']).toEqual({
+          id: 'PL_CUSTOM_1',
+          name: 'Chill Beats',
+          icon: '',
+          url: 'https://www.youtube.com/playlist?list=PL_CUSTOM_1',
+        })
+        expect(result.playlists['PL_GRID_2']).toEqual({
+          id: 'PL_GRID_2',
+          name: 'Tech Talks',
+          icon: 'https://i.ytimg.com/vi/xyz/default.jpg',
+          url: 'https://www.youtube.com/playlist?list=PL_GRID_2',
+        })
+      } finally {
+        window.history.pushState({}, '', '/')
+      }
     })
 
     it('merges fetched and scraped playlists preserving icons', async () => {
@@ -261,15 +282,18 @@ describe('Content Script Scraper', () => {
       )
     })
 
-    it('scrapes /watch?...list= lockup cards only on /feed/playlists or /feed/library', async () => {
+    it('ignores page-body playlist renderers outside /feed/playlists or /feed/library (Regression: High #2)', async () => {
       const { scrapePlaylists } = await import('../src/content/index')
       document.body.innerHTML = `
+        <ytd-guide-entry-renderer>
+          <a href="/playlist?list=PL_SIDEBAR_OWN"><span class="title">My Sidebar Playlist</span></a>
+        </ytd-guide-entry-renderer>
         <yt-lockup-view-model>
           <a href="/watch?v=vid1&list=PL_FEED_WATCH">
             <img src="https://i.ytimg.com/vi/vid1/hq.jpg">
           </a>
           <a class="yt-lockup-metadata-view-model__title" href="/playlist?list=PL_FEED_WATCH">
-            Saved Feed Playlist
+            Other Creator Playlist
           </a>
         </yt-lockup-view-model>
         <yt-lockup-view-model>
@@ -282,11 +306,13 @@ describe('Content Script Scraper', () => {
       try {
         window.history.pushState({}, '', '/watch?v=vid2')
         const onWatch = scrapePlaylists()
-        expect(onWatch.playlists['PL_FEED_WATCH']).toBeDefined()
+        expect(onWatch.playlists['PL_SIDEBAR_OWN']).toBeDefined()
+        expect(onWatch.playlists['PL_FEED_WATCH']).toBeUndefined()
         expect(onWatch.playlists['PL_WATCH_ONLY']).toBeUndefined()
 
         window.history.pushState({}, '', '/feed/playlists')
         const onFeed = scrapePlaylists()
+        expect(onFeed.playlists['PL_SIDEBAR_OWN']).toBeDefined()
         expect(onFeed.playlists['PL_FEED_WATCH']).toBeDefined()
         expect(onFeed.playlists['PL_WATCH_ONLY']).toEqual({
           id: 'PL_WATCH_ONLY',
@@ -297,6 +323,44 @@ describe('Content Script Scraper', () => {
       } finally {
         window.history.pushState({}, '', '/')
       }
+    })
+  })
+
+  describe('notifySyncedLibraryData (Regression: High #3)', () => {
+    it('sends CONNECTION_ERROR when logged out and CHANNELS_UPDATED even with 0 channels', async () => {
+      const { notifySyncedLibraryData } = await import('../src/content/index')
+      chrome.runtime.id = 'test-ext-id'
+      chrome.runtime.sendMessage.mockClear()
+      chrome.runtime.sendMessage.mockResolvedValue(undefined)
+
+      notifySyncedLibraryData({
+        channels: {},
+        playlists: {},
+        isLoggedIn: false,
+        gaiaId: null,
+      })
+
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'CONNECTION_ERROR',
+          isLoginRequired: true,
+        })
+      )
+
+      chrome.runtime.sendMessage.mockClear()
+      notifySyncedLibraryData({
+        channels: {},
+        playlists: {},
+        isLoggedIn: true,
+        gaiaId: 'GAIA_EMPTY',
+      })
+
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+        action: 'CHANNELS_UPDATED',
+        channels: {},
+        isLoggedIn: true,
+        gaiaId: 'GAIA_EMPTY',
+      })
     })
   })
 
