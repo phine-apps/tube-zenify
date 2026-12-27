@@ -261,7 +261,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     const isClearAndScrape = request.action === 'CLEAR_AND_SCRAPE'
     safeSendRuntimeMessage({ action: 'SET_CONNECTING' })
 
-    let tabScrapeSucceeded = false
+    let tabScrapeSettled = false
 
     const runCachedFetch = () => {
       chrome.storage.local.get(['yt_credentials'], async (result) => {
@@ -283,6 +283,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
             accountMeta
           )
             .then((channels) => {
+              if (tabScrapeSettled) return
               if (Object.keys(channels).length > 0) {
                 safeSendRuntimeMessage({
                   action: 'CHANNELS_UPDATED',
@@ -294,9 +295,9 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
               }
             })
             .catch((e) => {
-              if (tabScrapeSucceeded) {
+              if (tabScrapeSettled) {
                 console.warn(
-                  'TubeZenify: Cached background fetch failed after tab scrape succeeded',
+                  'TubeZenify: Cached background fetch failed after tab scrape settled',
                   e
                 )
                 return
@@ -317,6 +318,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
             accountMeta
           )
             .then((playlists) => {
+              if (tabScrapeSettled) return
               if (Object.keys(playlists).length > 0) {
                 safeSendRuntimeMessage({
                   action: 'PLAYLISTS_UPDATED',
@@ -385,6 +387,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
                   return
                 }
                 if (response.isLoggedIn === false) {
+                  tabScrapeSettled = true
                   safeSendRuntimeMessage({
                     action: 'CONNECTION_ERROR',
                     error:
@@ -394,7 +397,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
                   })
                   return
                 }
-                tabScrapeSucceeded = true
+                tabScrapeSettled = true
                 safeSendRuntimeMessage({
                   action: 'CHANNELS_UPDATED',
                   channels: response.channels || {},

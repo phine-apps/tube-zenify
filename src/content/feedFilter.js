@@ -2067,6 +2067,10 @@ export function createSubscriptionsFeedController({
         }
 
         if (Object.prototype.hasOwnProperty.call(changes, feedFilterKey)) {
+          if (!isSubscriptionsPage()) {
+            activeFolderId = null
+            return
+          }
           const rawNext = changes[feedFilterKey]?.newValue
           const nextFolderId =
             typeof rawNext === 'string' && rawNext ? rawNext : null
@@ -2075,7 +2079,7 @@ export function createSubscriptionsFeedController({
             activeFolderId = nextFolderId
             scanToken++
             isLoading = false
-            if (activeFolderId && isSubscriptionsPage()) {
+            if (activeFolderId) {
               loadFolderFeed({ reset: true })
             } else {
               renderUI()
