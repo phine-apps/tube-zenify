@@ -1432,4 +1432,114 @@ describe('ZenContext & useFolderStructure Integration', () => {
       appendSpy.mockRestore()
     }
   })
+
+  it('ignores internal_cache messages arriving before initial userId is established', async () => {
+    let resolveGaiaCallback = null
+    chrome.tabs.sendMessage.mockImplementation((_tabId, msg, cb) => {
+      if (msg.action === 'GET_GAIA_ID') {
+        resolveGaiaCallback = cb
+      }
+    })
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(messageListener).toBeTypeOf('function')
+      expect(resolveGaiaCallback).toBeTypeOf('function')
+    })
+
+    // Stale internal_cache arrives while initial GET_GAIA_ID is still pending (userIdRef.current === null)
+    act(() => {
+      messageListener({
+        action: 'CHANNELS_UPDATED',
+        gaiaId: 'GAIA_STALE_A',
+        source: 'internal_cache',
+        channels: {
+          UC_STALE: { id: 'UC_STALE', name: 'Stale Account A Channel' },
+        },
+      })
+    })
+
+    expect(Object.keys(latestZen.channels)).toHaveLength(0)
+    expect(Storage.getFolders).not.toHaveBeenCalledWith('GAIA_STALE_A')
+
+    // Now the live tab establishes Account B
+    act(() => {
+      resolveGaiaCallback({ gaiaId: 'GAIA_LIVE_B' })
+    })
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(Storage.getFolders).toHaveBeenCalledWith('GAIA_LIVE_B')
+    })
+  })
+
+  it('ignores stale in-flight auto-save completion after switching accounts', async () => {
+    const deferredSave = createDeferred()
+    Storage.getFolders.mockImplementation(async (uid) => {
+      if (uid === 'GAIA_USER_2') {
+        return {
+          root: [{ id: 'f_u2', type: 'folder', name: 'User2', children: [] }],
+          uncategorized: [],
+        }
+      }
+      return { root: [], uncategorized: [] }
+    })
+    Storage.saveFolders.mockImplementationOnce(() => deferredSave.promise)
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+    })
+
+    // Mutate Account 1 folders and wait past 500ms debounce so saveFolders is in flight
+    act(() => {
+      latestZen.createFolder('Acc1 Folder')
+    })
+
+    await waitFor(
+      () => {
+        expect(Storage.saveFolders).toHaveBeenCalledTimes(1)
+      },
+      { timeout: 1500 }
+    )
+
+    // Switch to Account 2 while Account 1 save is still in flight
+    act(() => {
+      messageListener({
+        action: 'CHANNELS_UPDATED',
+        gaiaId: 'GAIA_USER_2',
+        source: 'tab',
+        channels: { UC_2: { id: 'UC_2', name: 'Acc2 Channel' } },
+      })
+    })
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(latestZen.folderStructure.root[0]?.id).toBe('f_u2')
+    })
+
+    // Resolve the stale Account 1 save with an >80% warning payload
+    await act(async () => {
+      deferredSave.resolve({
+        saved: true,
+        size: 95000,
+        totalSize: 95000,
+        warning: true,
+      })
+      await deferredSave.promise
+    })
+
+    // Account 2 must NOT receive Account 1's storageWarning
+    expect(latestZen.storageWarning).toBeNull()
+  })
 })

@@ -1,4 +1,5 @@
 import { SYSTEM_PLAYLIST_IDS } from '../utils/constants.js'
+import { extractGaiaIdFromText } from '../utils/identity.js'
 
 const extractText = (field) => {
   if (!field) return ''
@@ -663,6 +664,7 @@ export async function fetchPlaylistsPipeline({
   sessionIndex,
   delegatedSessionId,
   visitorData,
+  expectedGaiaId,
   sourceLabel = 'background',
 }) {
   const allPlaylists = {}
@@ -695,6 +697,12 @@ export async function fetchPlaylistsPipeline({
       const response = await fetch(feedUrl, { credentials: 'include' })
       if (response.ok) {
         const text = await response.text()
+        if (expectedGaiaId) {
+          const responseGaiaId = extractGaiaIdFromText(text)
+          if (responseGaiaId && responseGaiaId !== expectedGaiaId) {
+            return {}
+          }
+        }
         const data = parseYtInitialData(text)
 
         if (data) {

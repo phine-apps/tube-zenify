@@ -9,6 +9,7 @@ import {
   PLAYLIST_FETCH_AUTHORITATIVE,
 } from './library.js'
 import { Storage } from '../utils/storage.js'
+import { extractGaiaIdFromText } from '../utils/identity.js'
 
 function persistSessionSapisid(sapisid) {
   if (!sapisid || typeof sapisid !== 'string') return
@@ -132,6 +133,12 @@ async function fetchChannelsFromFeed(
       })
       if (response.ok) {
         const text = await response.text()
+        if (accountMeta?.expectedGaiaId) {
+          const responseGaiaId = extractGaiaIdFromText(text)
+          if (responseGaiaId && responseGaiaId !== accountMeta.expectedGaiaId) {
+            return {}
+          }
+        }
         const data = parseYtInitialData(text)
 
         if (data) {
@@ -234,6 +241,7 @@ async function fetchPlaylistsFromFeed(
     sessionIndex: accountMeta?.sessionIndex,
     delegatedSessionId: accountMeta?.delegatedSessionId,
     visitorData: accountMeta?.visitorData,
+    expectedGaiaId: accountMeta?.expectedGaiaId,
     sourceLabel: 'background',
   })
 }
@@ -338,6 +346,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             sessionIndex: creds.sessionIndex,
             delegatedSessionId: creds.delegatedSessionId,
             visitorData: creds.visitorData,
+            expectedGaiaId: creds.gaiaId,
           }
           // Use the CACHED context which is known to be "clean" (from Home/Browse)
           fetchChannelsFromFeed(
@@ -384,10 +393,14 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           )
             .then((playlists) => {
               if (tabScrapeSettled) return
-              if (Object.keys(playlists).length > 0) {
+              const isComplete = Boolean(
+                playlists?.[PLAYLIST_FETCH_AUTHORITATIVE]
+              )
+              if (Object.keys(playlists).length > 0 || isComplete) {
                 safeSendRuntimeMessage({
                   action: 'PLAYLISTS_UPDATED',
                   playlists,
+                  isComplete,
                   gaiaId: creds.gaiaId,
                   source: 'internal_cache',
                 })
