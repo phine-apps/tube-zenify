@@ -4,6 +4,7 @@ import {
   fetchPlaylistsPipeline,
   normalizePlaylistId,
   sanitizeApiKey,
+  PLAYLIST_FETCH_AUTHORITATIVE,
 } from '../background/library.js'
 import { createSubscriptionsFeedController } from './feedFilter.js'
 
@@ -397,6 +398,14 @@ export async function fetchChannelsFromFeed(preResolvedCreds) {
  * Fetches playlists directly from the same-origin YouTube tab first,
  * falling back to the background service worker if needed.
  */
+function markPlaylistsAuthoritative(playlists) {
+  Object.defineProperty(playlists, PLAYLIST_FETCH_AUTHORITATIVE, {
+    value: true,
+    enumerable: false,
+  })
+  return playlists
+}
+
 export async function fetchPlaylistsFromFeed(preResolvedCreds) {
   const {
     apiKey,
@@ -407,6 +416,8 @@ export async function fetchPlaylistsFromFeed(preResolvedCreds) {
     delegatedSessionId,
     visitorData,
   } = preResolvedCreds || (await resolveYoutubeCredentials())
+
+  let authoritative = false
 
   try {
     const directPlaylists = await fetchPlaylistsPipeline({
@@ -419,6 +430,9 @@ export async function fetchPlaylistsFromFeed(preResolvedCreds) {
       visitorData,
       sourceLabel: 'content',
     })
+    if (directPlaylists?.[PLAYLIST_FETCH_AUTHORITATIVE]) {
+      authoritative = true
+    }
     if (Object.keys(directPlaylists).length > 0) {
       return directPlaylists
     }
@@ -427,7 +441,7 @@ export async function fetchPlaylistsFromFeed(preResolvedCreds) {
   }
 
   if (!apiKey) {
-    return {}
+    return authoritative ? markPlaylistsAuthoritative({}) : {}
   }
 
   try {
@@ -443,13 +457,16 @@ export async function fetchPlaylistsFromFeed(preResolvedCreds) {
     })
 
     if (response && response.playlists) {
-      return response.playlists
+      if (response.isComplete) authoritative = true
+      return authoritative
+        ? markPlaylistsAuthoritative({ ...response.playlists })
+        : response.playlists
     }
   } catch (e) {
     console.warn('TubeZenify: Background playlist fetch failed', e)
   }
 
-  return {}
+  return authoritative ? markPlaylistsAuthoritative({}) : {}
 }
 
 const FORBIDDEN_IDS = new Set(['__proto__', 'constructor', 'prototype'])
@@ -647,6 +664,9 @@ export async function gatherAllLibraryData() {
   return {
     channels: finalChannels,
     playlists: finalPlaylists,
+    playlistsAuthoritative: Boolean(
+      fetchedPlaylists?.[PLAYLIST_FETCH_AUTHORITATIVE]
+    ),
     isLoggedIn,
     gaiaId,
   }
@@ -703,6 +723,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
 export function notifySyncedLibraryData({
   channels,
   playlists,
+  playlistsAuthoritative = false,
   isLoggedIn,
   gaiaId,
 }) {
@@ -739,10 +760,14 @@ export function notifySyncedLibraryData({
     gaiaId,
   })
 
-  if (playlists && Object.keys(playlists).length > 0) {
+  if (
+    playlists &&
+    (Object.keys(playlists).length > 0 || playlistsAuthoritative)
+  ) {
     safeSend({
       action: 'PLAYLISTS_UPDATED',
       playlists,
+      isComplete: Boolean(playlistsAuthoritative),
       gaiaId,
     })
   }

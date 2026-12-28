@@ -16,7 +16,7 @@ const ChannelItem = ({
   isSelected = false,
   onToggleSelect,
 }) => {
-  const { items, activeTab, moveItem, openChannelTab } = useZen()
+  const { items, activeTab, moveItem, openChannelTab, sortBy } = useZen()
   const itemData =
     items && Object.prototype.hasOwnProperty.call(items, id)
       ? items[id]
@@ -28,6 +28,7 @@ const ChannelItem = ({
 
   const isPlaylist = activeTab === 'playlists'
   const dragType = isPlaylist ? ItemTypes.PLAYLIST : ItemTypes.CHANNEL
+  const canReorder = !isBatchMode && sortBy === 'manual'
 
   const [{ isDragging }, drag] = useDrag(
     () => ({
@@ -44,9 +45,9 @@ const ChannelItem = ({
   const [{ isOver }, drop] = useDrop(
     () => ({
       accept: [ItemTypes.CHANNEL, ItemTypes.PLAYLIST, ItemTypes.FOLDER],
-      canDrop: () => !isBatchMode,
+      canDrop: () => canReorder,
       hover: (item, monitor) => {
-        if (isBatchMode || !dropRef.current) return
+        if (!canReorder || !dropRef.current) return
         if (item.id === id) {
           setDropPosition(null)
           return
@@ -62,7 +63,7 @@ const ChannelItem = ({
         setDropPosition(hoverClientY < hoverMiddleY ? 'before' : 'after')
       },
       drop: (item, monitor) => {
-        if (isBatchMode || monitor.didDrop()) return
+        if (!canReorder || monitor.didDrop()) return
         if (item.id === id) return
         if (!dropRef.current) return
 
@@ -78,10 +79,10 @@ const ChannelItem = ({
         setDropPosition(null)
       },
       collect: (monitor) => ({
-        isOver: !isBatchMode && monitor.isOver({ shallow: true }),
+        isOver: canReorder && monitor.isOver({ shallow: true }),
       }),
     }),
-    [id, moveItem, isBatchMode]
+    [id, moveItem, canReorder]
   )
 
   const combinedRef = (node) => {

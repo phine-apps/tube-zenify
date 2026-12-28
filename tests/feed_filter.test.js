@@ -1337,4 +1337,42 @@ describe('Subscriptions Feed Filter', () => {
     await new Promise((r) => setTimeout(r, 30))
     expect(chipB.getAttribute('aria-pressed')).toBe('true')
   })
+
+  it('removes empty #tube-zenify-filtered-view container when 0 videos match and loading is complete', () => {
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML =
+      '<ytd-browse page-subtype="subscriptions"><ytd-rich-grid-renderer></ytd-rich-grid-renderer></ytd-browse>'
+
+    const bar = renderFeedFilterBar({
+      doc: document,
+      folders: [{ id: 'f1', label: 'Empty', color: 'blue', icon: '' }],
+      activeFolderId: 'f1',
+      stats: { total: 10, visible: 0, hidden: 10 },
+      isLoading: true,
+      hasMore: false,
+    })
+
+    // While loading with 0 videos, container exists to show spinner
+    renderFilteredFeedGrid({
+      doc: document,
+      bar,
+      activeFolderId: 'f1',
+      videos: [],
+      isLoading: true,
+      hasMore: false,
+    })
+    expect(document.getElementById('tube-zenify-filtered-view')).toBeTruthy()
+
+    // Once loading finishes with 0 videos, container must be removed so no blank gap sits above empty-state
+    const result = renderFilteredFeedGrid({
+      doc: document,
+      bar,
+      activeFolderId: 'f1',
+      videos: [],
+      isLoading: false,
+      hasMore: false,
+    })
+    expect(result).toBeNull()
+    expect(document.getElementById('tube-zenify-filtered-view')).toBeNull()
+  })
 })

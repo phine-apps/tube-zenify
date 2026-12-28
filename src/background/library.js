@@ -658,6 +658,10 @@ export async function fetchSidebarGuidePlaylists(
   return findPlaylistsAndContinuation(data).playlists
 }
 
+export const PLAYLIST_FETCH_AUTHORITATIVE = Symbol(
+  'PLAYLIST_FETCH_AUTHORITATIVE'
+)
+
 /**
  * Shared playlist fetch pipeline usable from both Content Script (same-origin)
  * and Background Service Worker.
@@ -674,6 +678,7 @@ export async function fetchPlaylistsPipeline({
 }) {
   const allPlaylists = {}
   let continuationToken = null
+  let authoritative = false
   const accountMeta = { sessionIndex, delegatedSessionId, visitorData }
 
   try {
@@ -701,6 +706,7 @@ export async function fetchPlaylistsPipeline({
       const data = parseYtInitialData(text)
 
       if (data) {
+        authoritative = true
         const result = findPlaylistsAndContinuation(data)
         Object.assign(allPlaylists, result.playlists)
         continuationToken = result.continuation
@@ -725,6 +731,7 @@ export async function fetchPlaylistsPipeline({
           )
           if (res.ok) {
             const browseData = await res.json()
+            authoritative = true
             const result = findPlaylistsAndContinuation(browseData)
             Object.assign(allPlaylists, result.playlists)
             continuationToken = result.continuation
@@ -802,6 +809,13 @@ export async function fetchPlaylistsPipeline({
           e
         )
       }
+    }
+
+    if (authoritative) {
+      Object.defineProperty(allPlaylists, PLAYLIST_FETCH_AUTHORITATIVE, {
+        value: true,
+        enumerable: false,
+      })
     }
 
     return allPlaylists
