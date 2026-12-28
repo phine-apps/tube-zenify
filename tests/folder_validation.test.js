@@ -144,4 +144,19 @@ describe('validateFolderStructure', () => {
       })
     ).toThrow(/duplicate/i)
   })
+
+  it('allows structures exceeding SYNC_LIMIT when skipSyncLimit is true (local-only mode)', () => {
+    const largeUncategorized = Array.from(
+      { length: 4500 },
+      (_, i) => `UC_${String(i).padStart(20, '0')}`
+    )
+    const largeStruct = { root: [], uncategorized: largeUncategorized }
+
+    expect(() => validateFolderStructure(largeStruct)).toThrow(
+      /sync storage limit/i
+    )
+    expect(() =>
+      validateFolderStructure(largeStruct, { skipSyncLimit: true })
+    ).not.toThrow()
+  })
 })

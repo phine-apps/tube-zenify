@@ -285,7 +285,7 @@ const FolderTree = () => {
         folderStructure.root.length === 0 && (
           <div className="text-center text-xs text-zen-muted py-4 px-2 leading-relaxed select-none">
             {chrome.i18n.getMessage('noPlaylistsFound') ||
-              'No created or saved playlists found yet.'}
+              'No created or saved playlists found yet. (Use Quick Access above for Watch Later and Liked Videos.)'}
           </div>
         )}
 

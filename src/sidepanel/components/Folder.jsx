@@ -250,8 +250,17 @@ const Folder = ({ folder, depth = 0 }) => {
   const handleRename = () => {
     if (isSubmittingRenameRef.current) return
     isSubmittingRenameRef.current = true
-    if (editName.trim() && editName.trim() !== folder.name) {
-      renameFolder(folder.id, editName.trim())
+    const trimmed = editName.trim()
+    if (trimmed && trimmed !== folder.name) {
+      const renamed = renameFolder(folder.id, trimmed)
+      if (renamed === false) {
+        setTimeout(() => {
+          isSubmittingRenameRef.current = false
+          inputRef.current?.focus()
+          inputRef.current?.select()
+        }, 0)
+        return
+      }
     } else {
       setEditName(folder.name)
     }
@@ -343,14 +352,14 @@ const Folder = ({ folder, depth = 0 }) => {
               {hasLiveChannel && !isOpen && (
                 <span
                   className="w-2 h-2 bg-zen-live rounded-full animate-pulse-slow"
-                  title={chrome.i18n.getMessage('badgeLive') || 'LIVE'}
+                  title={chrome.i18n.getMessage('badgeLive') || 'Live now'}
                 ></span>
               )}
               {hasNewContent && !isOpen && (
                 <span
                   className="w-2 h-2 bg-blue-500 rounded-full"
                   title={
-                    chrome.i18n.getMessage('badgeNewContent') || 'New Content'
+                    chrome.i18n.getMessage('badgeNewContent') || 'New content'
                   }
                 ></span>
               )}

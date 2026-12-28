@@ -1512,4 +1512,146 @@ describe('Subscriptions Feed Filter', () => {
       window.history.pushState({}, '', '/')
     }
   })
+
+  it('retains valid 11-char video IDs starting with PL or VL while excluding playlist lockups', () => {
+    const payload = {
+      items: [
+        {
+          lockupViewModel: {
+            contentId: 'PL123456789',
+            contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+            metadata: {
+              lockupMetadataViewModel: {
+                title: { content: 'Video starting with PL' },
+              },
+            },
+          },
+        },
+        {
+          lockupViewModel: {
+            contentId: 'VL987654321',
+            contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+            metadata: {
+              lockupMetadataViewModel: {
+                title: { content: 'Video starting with VL' },
+              },
+            },
+          },
+        },
+        {
+          lockupViewModel: {
+            contentId: 'PL1234567890abcdef123456',
+            metadata: {
+              lockupMetadataViewModel: {
+                title: { content: 'Actual playlist ID' },
+              },
+            },
+          },
+        },
+        {
+          lockupViewModel: {
+            contentId: 'abc12345678',
+            rendererContext: {
+              commandContext: {
+                onTap: {
+                  innertubeCommand: {
+                    browseEndpoint: { browseId: 'VLPL999999999999' },
+                  },
+                },
+              },
+            },
+            metadata: {
+              lockupMetadataViewModel: {
+                title: { content: 'VL browse playlist' },
+              },
+            },
+          },
+        },
+      ],
+    }
+
+    const { videos } = extractVideosAndContinuation(payload)
+    expect(videos.map((v) => v.videoId)).toEqual(['PL123456789', 'VL987654321'])
+  })
+
+  it('refreshes filter bar when local_* user folders change in chrome.storage.local', async () => {
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML = `
+      <ytd-browse page-subtype="subscriptions">
+        <ytd-rich-grid-renderer><div id="contents"></div></ytd-rich-grid-renderer>
+      </ytd-browse>
+    `
+
+    const localId = 'local_1700000000_abc'
+    const initialFolders = {
+      root: [
+        { id: 'f_1', type: 'folder', name: 'Before Rename', children: [] },
+      ],
+      uncategorized: [],
+    }
+    const updatedFolders = {
+      root: [{ id: 'f_1', type: 'folder', name: 'After Rename', children: [] }],
+      uncategorized: [],
+    }
+
+    const localStore = {
+      zen_last_user_id: localId,
+      [`${localId}_zen_folders_meta`]: { chunks: 1, size: 100 },
+      [`${localId}_zen_folders_v2_0`]: JSON.stringify(initialFolders),
+      [`${localId}_zen_channels`]: {},
+    }
+
+    const origLocalGet = chrome.storage.local.get
+    const origSyncGet = chrome.storage.sync.get
+    const listeners = []
+    const origAddListener = chrome.storage.onChanged.addListener
+
+    chrome.storage.local.get = vi.fn(async (keys) => {
+      if (keys === null) return { ...localStore }
+      const list = Array.isArray(keys) ? keys : [keys]
+      const out = {}
+      for (const k of list) {
+        if (k in localStore) out[k] = localStore[k]
+      }
+      return out
+    })
+    chrome.storage.sync.get = vi.fn(async () => ({}))
+    chrome.storage.onChanged.addListener = vi.fn((fn) => {
+      listeners.push(fn)
+    })
+
+    try {
+      const controller = createSubscriptionsFeedController({
+        fetchImpl: vi.fn(),
+      })
+      controller.start()
+
+      await new Promise((r) => setTimeout(r, 30))
+      expect(
+        document.getElementById('tube-zenify-feed-filter-bar')?.textContent
+      ).toContain('Before Rename')
+
+      localStore[`${localId}_zen_folders_v2_0`] = JSON.stringify(updatedFolders)
+      for (const fn of listeners) {
+        fn(
+          {
+            [`${localId}_zen_folders_v2_0`]: {
+              newValue: localStore[`${localId}_zen_folders_v2_0`],
+            },
+          },
+          'local'
+        )
+      }
+
+      await new Promise((r) => setTimeout(r, 220))
+      expect(
+        document.getElementById('tube-zenify-feed-filter-bar')?.textContent
+      ).toContain('After Rename')
+    } finally {
+      chrome.storage.local.get = origLocalGet
+      chrome.storage.sync.get = origSyncGet
+      chrome.storage.onChanged.addListener = origAddListener
+      window.history.pushState({}, '', '/')
+    }
+  })
 })

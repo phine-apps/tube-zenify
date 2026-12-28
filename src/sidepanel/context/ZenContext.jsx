@@ -10,6 +10,17 @@ import { filterAndSortTree, flattenFolders } from '../utils/treeFilter'
 
 const EMPTY_STRUCTURE = () => ({ root: [], uncategorized: [] })
 
+function safeSendRuntimeMessage(payload) {
+  try {
+    const maybePromise = chrome.runtime.sendMessage(payload)
+    if (maybePromise && typeof maybePromise.catch === 'function') {
+      maybePromise.catch(() => {})
+    }
+  } catch (_e) {
+    // Ignore runtime messaging errors
+  }
+}
+
 function folderContainsId(nodes, folderId, targetId) {
   if (!folderId || !targetId) return false
   if (folderId === targetId) return true
@@ -438,8 +449,9 @@ export const ZenProvider = ({ children }) => {
         setIsMigrating(false)
         setAutoSavePaused({ channels: true, playlists: true })
         const loadErrMsg =
+          chrome.i18n.getMessage('errorLoadFoldersGeneric') ||
           chrome.i18n.getMessage('errorLoadFolders') ||
-          'Failed to load synced folders. Auto-save is paused to protect your cloud data.'
+          'Failed to load folders. Auto-save is paused to protect your data.'
         setErrorMsg(loadErrMsg)
         setStorageWarning({
           error: true,
@@ -463,6 +475,10 @@ export const ZenProvider = ({ children }) => {
   const updateStorageWarningFromTotal = useCallback(
     (totalSize) => {
       if (isAnyAutoSavePaused) return
+      if (!isCloudSyncActive) {
+        setStorageWarning(null)
+        return
+      }
       if (totalSize > SYNC_LIMIT * 0.8) {
         setStorageWarning({
           error: false,
@@ -474,7 +490,7 @@ export const ZenProvider = ({ children }) => {
         setStorageWarning(null)
       }
     },
-    [isAnyAutoSavePaused]
+    [isAnyAutoSavePaused, isCloudSyncActive]
   )
 
   const lastSizesRef = useRef({ ch: 0, pl: 0 })
@@ -702,11 +718,11 @@ export const ZenProvider = ({ children }) => {
     setIsConnecting(true)
     setErrorMsg(chrome.i18n.getMessage('statusOpeningYouTube'))
     setReloadNonce((n) => n + 1)
-    chrome.runtime.sendMessage({ action: 'START_SCRAPE' })
+    safeSendRuntimeMessage({ action: 'START_SCRAPE' })
   }, [])
 
   useEffect(() => {
-    chrome.runtime.sendMessage({ action: 'START_SCRAPE' })
+    safeSendRuntimeMessage({ action: 'START_SCRAPE' })
   }, [])
 
   // Prevent infinite connecting spinner if YouTube tab is closed or fails to respond
@@ -807,8 +823,10 @@ export const ZenProvider = ({ children }) => {
     const plV2 = `${prefix}${STORAGE_KEYS.PLAYLIST_FOLDERS_V2}_`
     const plLegacy = `${prefix}${STORAGE_KEYS.PLAYLIST_FOLDERS}`
 
+    const expectedArea = userId.startsWith('local_') ? 'local' : 'sync'
+
     const handleSyncRecovery = (changes, areaName) => {
-      if (areaName !== 'sync') return
+      if (areaName !== expectedArea) return
       const keys = Object.keys(changes || {})
       const chChanged =
         autoSavePaused.channels &&
@@ -927,7 +945,7 @@ export const ZenProvider = ({ children }) => {
 
   const reloadWithClear = useCallback(() => {
     setReloadNonce((n) => n + 1)
-    chrome.runtime.sendMessage({ action: 'CLEAR_AND_SCRAPE' })
+    safeSendRuntimeMessage({ action: 'CLEAR_AND_SCRAPE' })
   }, [])
 
   const exportSettings = useCallback(() => {
@@ -975,12 +993,15 @@ export const ZenProvider = ({ children }) => {
         const hasV2Playlists =
           Object.prototype.hasOwnProperty.call(parsed, 'playlists') &&
           parsed.playlists !== undefined
+        const isLocalOnly = Boolean(userIdRef.current?.startsWith('local_'))
+        const validationOptions = { skipSyncLimit: isLocalOnly }
+
         if (hasV2Channels || hasV2Playlists) {
           let nextChannelsStruct = null
           let nextPlaylistsStruct = null
           let totalSize = 0
           if (hasV2Channels) {
-            validateFolderStructure(parsed.channels)
+            validateFolderStructure(parsed.channels, validationOptions)
             nextChannelsStruct = appendMissingItemsToUncategorized(
               parsed.channels,
               channels,
@@ -991,7 +1012,7 @@ export const ZenProvider = ({ children }) => {
             totalSize += Storage.calculateSize(channelStructure)
           }
           if (hasV2Playlists) {
-            validateFolderStructure(parsed.playlists)
+            validateFolderStructure(parsed.playlists, validationOptions)
             nextPlaylistsStruct = appendMissingItemsToUncategorized(
               parsed.playlists,
               playlists,
@@ -1001,7 +1022,7 @@ export const ZenProvider = ({ children }) => {
           } else {
             totalSize += Storage.calculateSize(playlistStructure)
           }
-          if (totalSize > SYNC_LIMIT) {
+          if (!isLocalOnly && totalSize > SYNC_LIMIT) {
             const sizeKb = (totalSize / 1024).toFixed(1)
             const limitKb = String(SYNC_LIMIT / 1024)
             throw new Error(
@@ -1039,7 +1060,7 @@ export const ZenProvider = ({ children }) => {
         }
 
         // Legacy v1 format: { root, uncategorized } (channels only)
-        validateFolderStructure(parsed)
+        validateFolderStructure(parsed, validationOptions)
         const nextV1ChannelsStruct = appendMissingItemsToUncategorized(
           parsed,
           channels,
@@ -1048,7 +1069,7 @@ export const ZenProvider = ({ children }) => {
         const v1TotalSize =
           Storage.calculateSize(nextV1ChannelsStruct) +
           Storage.calculateSize(playlistStructure)
-        if (v1TotalSize > SYNC_LIMIT) {
+        if (!isLocalOnly && v1TotalSize > SYNC_LIMIT) {
           const sizeKb = (v1TotalSize / 1024).toFixed(1)
           const limitKb = String(SYNC_LIMIT / 1024)
           throw new Error(

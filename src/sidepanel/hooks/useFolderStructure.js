@@ -18,8 +18,9 @@ const FORBIDDEN_NODE_IDS = new Set([
  * Validates a folder tree structure ({ root, uncategorized }).
  * Throws an Error if invalid.
  * @param {object} parsed
+ * @param {{ skipSyncLimit?: boolean }} [options]
  */
-export function validateFolderStructure(parsed) {
+export function validateFolderStructure(parsed, options = {}) {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('Invalid structure: must be an object')
   }
@@ -134,11 +135,13 @@ export function validateFolderStructure(parsed) {
     )
   }
 
-  const size = Storage.calculateSize(parsed)
-  if (size > SYNC_LIMIT) {
-    throw new Error(
-      `Import data size (${(size / 1024).toFixed(1)}KB) exceeds sync storage limit (${SYNC_LIMIT / 1024}KB). Please reduce the number of folders or items.`
-    )
+  if (!options.skipSyncLimit) {
+    const size = Storage.calculateSize(parsed)
+    if (size > SYNC_LIMIT) {
+      throw new Error(
+        `Import data size (${(size / 1024).toFixed(1)}KB) exceeds sync storage limit (${SYNC_LIMIT / 1024}KB). Please reduce the number of folders or items.`
+      )
+    }
   }
 }
 
@@ -702,13 +705,13 @@ export const useFolderStructure = (
   const renameFolder = useCallback(
     (folderId, currentStructure, newName) => {
       const trimmed = typeof newName === 'string' ? newName.trim() : ''
-      if (!trimmed) return
+      if (!trimmed) return false
       if (trimmed.length > 200) {
         alert(
           chrome.i18n.getMessage('errorFolderNameTooLong') ||
             'Folder name is too long (max 200 characters).'
         )
-        return
+        return false
       }
 
       const findFolderAndParent = (nodes, parent = null) => {
@@ -740,13 +743,13 @@ export const useFolderStructure = (
       }
 
       const initialCheck = hasDuplicateSibling(currentStructure.root)
-      if (!initialCheck.found) return
+      if (!initialCheck.found) return false
       if (initialCheck.duplicate) {
         alert(
           chrome.i18n.getMessage('errorDuplicateFolder') ||
             'A folder with this name already exists.'
         )
-        return
+        return false
       }
 
       setFolderStructure((prev) => {
@@ -774,6 +777,7 @@ export const useFolderStructure = (
           root: updateNameInTree(prev.root),
         }
       })
+      return true
     },
     [setFolderStructure]
   )

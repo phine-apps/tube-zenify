@@ -65,7 +65,7 @@ export function scrapeChannels() {
 
     // Strict filter: User channels typically start with UC
     // System channels (Music, Sports, Gaming) also start with UC but usually come from
-    // diff sections. We'll rely on background feed for authoritative list,
+    // different sections. We'll rely on background feed for authoritative list,
     // but here we filter obvious garbage.
     // 1. Strict ID Format Check (White List)
     // Only allow standard Channel IDs (start with 'UC') or Handles (start with '@').
@@ -525,7 +525,7 @@ export function mergeChannels(fetched, scraped) {
           icon: merged[canonicalId].icon || scrapedChannel.icon,
         }
       } else {
-        // Add as new (this handles handles that didn't match any fetched ID)
+        // Add as new (this covers channel handles that didn't match any fetched ID)
         const fallbackUrl = scrapedChannel.id.startsWith('@')
           ? `https://www.youtube.com/${scrapedChannel.id}`
           : `https://www.youtube.com/channel/${scrapedChannel.id}`
