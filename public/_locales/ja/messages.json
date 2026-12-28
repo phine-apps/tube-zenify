@@ -36,7 +36,7 @@
     "message": "フォルダを作成して整理を始めましょう"
   },
   "menuReload": {
-    "message": "拡張機能をリロード"
+    "message": "拡張機能を再読み込み"
   },
   "menuExport": {
     "message": "設定をエクスポート"
@@ -274,11 +274,14 @@
   "feedFilterNoMatches": {
     "message": "スキャン済みの動画に該当がありません。「さらに読み込む」で過去の動画を追加検索できます。"
   },
+  "feedFilterNoMatchesAllScanned": {
+    "message": "このフォルダに該当する動画が見つかりませんでした。"
+  },
   "feedFilterLoadMore": {
     "message": "さらに読み込む"
   },
   "feedFilterLoading": {
-    "message": "登録チャンネルを検索中..."
+    "message": "登録チャンネルの動画を検索中..."
   }
 }
 

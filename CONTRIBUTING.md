@@ -9,14 +9,14 @@ This section guides you through submitting a bug report for TubeZenify. Followin
 
 - **Check for existing issues.** Use the GitHub issue search.
 - **Use a clear and descriptive title** for the issue to identify the problem.
-- **Describe the exact steps which reproduce the problem** in as many details as possible.
+- **Describe the exact steps which reproduce the problem** in as much detail as possible.
 
 ### Suggesting Enhancements
 This section guides you through submitting an enhancement suggestion for TubeZenify, including completely new features and minor improvements to existing functionality.
 
 - **Check for existing suggestions.**
 - **Use a clear and descriptive title.**
-- **Provide a step-by-step description of the suggested enhancement** in as many details as possible.
+- **Provide a step-by-step description of the suggested enhancement** in as much detail as possible.
 - **Describe the current behavior and explain which behavior you expected to see instead** and why.
 
 ### Pull Requests

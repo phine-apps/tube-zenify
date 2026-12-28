@@ -364,6 +364,10 @@
     "message": "No matching videos found in the scanned subscriptions. Click \"Load more\" to scan older videos.",
     "description": "Message shown on Subscriptions page when no scanned videos match the selected folder"
   },
+  "feedFilterNoMatchesAllScanned": {
+    "message": "No matching videos found in this folder.",
+    "description": "Message shown on Subscriptions page when no videos match the selected folder and no more pages can be loaded"
+  },
   "feedFilterLoadMore": {
     "message": "Load more",
     "description": "Button to scan older videos on Subscriptions page"
