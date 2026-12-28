@@ -363,7 +363,7 @@ async function collectAreaKeysToRemove(
 
 export const Storage = {
   /**
-   * Get channel folder structure from sync storage
+   * Get channel folder structure (chrome.storage.sync for GAIA users; chrome.storage.local for local_* users)
    * Supports both legacy single-key and sharded storage
    * @param {string} userId
    * @returns {Promise<Object>} Folder structure
@@ -378,7 +378,7 @@ export const Storage = {
   },
 
   /**
-   * Get playlist folder structure from sync storage
+   * Get playlist folder structure (chrome.storage.sync for GAIA users; chrome.storage.local for local_* users)
    * @param {string} userId
    * @returns {Promise<Object>} Playlist folder structure
    */
@@ -401,7 +401,7 @@ export const Storage = {
   },
 
   /**
-   * Save channel folder structure to sync storage with sharding
+   * Save channel folder structure with sharding (chrome.storage.sync for GAIA users; chrome.storage.local for local_* users)
    * @param {string} userId
    * @param {Object} folders Folder structure
    * @returns {Promise<{saved: boolean, size: number, totalSize: number, warning: boolean}>}
@@ -418,7 +418,7 @@ export const Storage = {
   },
 
   /**
-   * Save playlist folder structure to sync storage with sharding
+   * Save playlist folder structure with sharding (chrome.storage.sync for GAIA users; chrome.storage.local for local_* users)
    * @param {string} userId
    * @param {Object} folders Playlist folder structure
    * @returns {Promise<{saved: boolean, size: number, totalSize: number, warning: boolean}>}

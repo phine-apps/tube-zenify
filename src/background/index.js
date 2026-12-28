@@ -400,7 +400,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       })
     }
 
-    // 2. Tab-based Scrape/Fetch (prefer active/non-watch tab; never force-reload user tabs)
+    // 2. Tab-based Scrape/Fetch (prefer active/non-watch tab; reload a single non-watch tab only if all tabs fail to respond)
     const runTabScrape = () =>
       chrome.tabs.query({ url: '*://*.youtube.com/*' }, (tabs) => {
         if (tabs.length > 0) {
