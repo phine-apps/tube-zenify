@@ -577,4 +577,32 @@ describe('Sidepanel UI Integration', () => {
     fireEvent.mouseDown(document.body)
     expect(queryByText('customizeFolder')).not.toBeInTheDocument()
   })
+
+  it('keeps rename input open when renaming fails due to duplicate sibling name', async () => {
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    Storage.getFolders.mockResolvedValue({
+      root: [
+        { id: 'f_1', type: 'folder', name: 'Tech', children: [] },
+        { id: 'f_2', type: 'folder', name: 'Music', children: [] },
+      ],
+      uncategorized: [],
+    })
+
+    const { getAllByTitle, queryByText, container } = render(<App />)
+    await waitFor(() => {
+      expect(queryByText('statusLoading')).not.toBeInTheDocument()
+    })
+
+    fireEvent.click(getAllByTitle('renameFolder')[0])
+    const renameInput = container.querySelector('input[value="Tech"]')
+    expect(renameInput).toBeInTheDocument()
+
+    fireEvent.change(renameInput, { target: { value: 'Music' } })
+    fireEvent.keyDown(renameInput, { key: 'Enter' })
+
+    expect(alertSpy).toHaveBeenCalledWith('errorDuplicateFolder')
+    expect(container.querySelector('input[value="Music"]')).toBeInTheDocument()
+
+    alertSpy.mockRestore()
+  })
 })

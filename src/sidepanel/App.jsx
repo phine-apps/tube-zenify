@@ -222,7 +222,7 @@ const MainLayout = () => {
                   (chrome.i18n.getMessage('importFailed') ||
                     'Failed to import: ') +
                     (chrome.i18n.getMessage('errorImportFileTooLarge') ||
-                      'File is too large (max 10MB).')
+                      'Import file is too large (max 10MB).')
                 )
                 e.target.value = ''
                 return

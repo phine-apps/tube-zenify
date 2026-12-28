@@ -26,7 +26,7 @@ class ErrorBoundary extends React.Component {
           </h2>
           <p className="text-sm text-zen-muted mb-4 max-w-xs">
             {chrome.i18n.getMessage('errorBoundaryDescription') ||
-              'Refreshed data might be needed. Please reload the extension.'}
+              'Your data may need to be refreshed. Please reload the extension.'}
           </p>
           <div className="bg-zen-surface border border-zen-border p-2 rounded text-xs text-left w-full overflow-auto max-h-32 font-mono text-zen-text-secondary">
             {this.state.error?.toString()}

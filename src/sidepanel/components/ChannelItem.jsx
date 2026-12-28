@@ -11,7 +11,7 @@ const DEFAULT_AVATAR =
 
 const ChannelItem = ({
   id,
-  isUncategorized: _isUncategorized,
+  isUncategorized = false,
   isBatchMode = false,
   isSelected = false,
   onToggleSelect,
@@ -42,12 +42,24 @@ const ChannelItem = ({
     [id, dragType, isBatchMode]
   )
 
+  const acceptTypes = isUncategorized
+    ? [ItemTypes.CHANNEL, ItemTypes.PLAYLIST]
+    : [ItemTypes.CHANNEL, ItemTypes.PLAYLIST, ItemTypes.FOLDER]
+
   const [{ isOver }, drop] = useDrop(
     () => ({
-      accept: [ItemTypes.CHANNEL, ItemTypes.PLAYLIST, ItemTypes.FOLDER],
-      canDrop: () => canReorder,
+      accept: acceptTypes,
+      canDrop: (item) =>
+        canReorder && !(isUncategorized && item.type === ItemTypes.FOLDER),
       hover: (item, monitor) => {
-        if (!canReorder || !dropRef.current) return
+        if (
+          !canReorder ||
+          !dropRef.current ||
+          (isUncategorized && item.type === ItemTypes.FOLDER)
+        ) {
+          setDropPosition(null)
+          return
+        }
         if (item.id === id) {
           setDropPosition(null)
           return
@@ -63,7 +75,13 @@ const ChannelItem = ({
         setDropPosition(hoverClientY < hoverMiddleY ? 'before' : 'after')
       },
       drop: (item, monitor) => {
-        if (!canReorder || monitor.didDrop()) return
+        if (
+          !canReorder ||
+          monitor.didDrop() ||
+          (isUncategorized && item.type === ItemTypes.FOLDER)
+        ) {
+          return
+        }
         if (item.id === id) return
         if (!dropRef.current) return
 
@@ -79,10 +97,11 @@ const ChannelItem = ({
         setDropPosition(null)
       },
       collect: (monitor) => ({
-        isOver: canReorder && monitor.isOver({ shallow: true }),
+        isOver:
+          canReorder && monitor.canDrop() && monitor.isOver({ shallow: true }),
       }),
     }),
-    [id, moveItem, canReorder]
+    [id, moveItem, canReorder, isUncategorized]
   )
 
   const combinedRef = (node) => {
@@ -169,14 +188,14 @@ const ChannelItem = ({
               {itemData.isLive && (
                 <span
                   className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-zen-live border-2 border-zen-surface rounded-full animate-pulse-slow ml-auto"
-                  title={chrome.i18n.getMessage('badgeLive') || 'LIVE'}
+                  title={chrome.i18n.getMessage('badgeLive') || 'Live now'}
                 ></span>
               )}
               {itemData.hasNewContent && !itemData.isLive && (
                 <span
                   className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-blue-500 border-2 border-zen-surface rounded-full"
                   title={
-                    chrome.i18n.getMessage('badgeNewContent') || 'New Content'
+                    chrome.i18n.getMessage('badgeNewContent') || 'New content'
                   }
                 ></span>
               )}

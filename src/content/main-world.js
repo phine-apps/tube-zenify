@@ -41,8 +41,8 @@
 
   function traverseGuideEntries(onEntry, subscriptionsOnly = false) {
     const guide = document.querySelector('ytd-guide-renderer')
-    if (!guide || (!guide.data && !guide.__data__)) return
-    const data = guide.data || guide.__data__
+    const data = guide?.data || guide?.__data__ || guide?.__data
+    if (!data) return
     const visited = new WeakSet()
 
     function search(obj, depth = 0) {
@@ -365,7 +365,7 @@
           scan(window.ytInitialData)
         }
         document.querySelectorAll('ytd-browse').forEach((browseEl) => {
-          const data = browseEl.data || browseEl.__data
+          const data = browseEl.data || browseEl.__data__ || browseEl.__data
           if (data) scan(data)
         })
       }

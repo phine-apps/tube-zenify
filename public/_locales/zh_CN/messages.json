@@ -111,6 +111,10 @@
     "message": "加载同步文件夹失败（部分同步）。为保护云端数据，已暂停自动保存。",
     "description": "Error message when synced folder loading fails and auto-save is paused"
   },
+  "errorLoadFoldersGeneric": {
+    "message": "加载文件夹失败。为保护您的数据，已暂停自动保存。",
+    "description": "Generic error message when folder loading fails due to an unexpected storage error"
+  },
   "badgeNewContent": {
     "message": "新内容",
     "description": "Label for channels with new content"
@@ -128,7 +132,7 @@
     "description": "Label for dismiss/close button"
   },
   "storageUsageInfo": {
-    "message": "存储使用量：$PERCENTAGE$% ($SIZE$ / $LIMIT$)。请考虑减少文件夹、频道或播放列表。",
+    "message": "存储使用量：$PERCENTAGE$%（$SIZE$ / $LIMIT$）。请考虑减少文件夹、频道或播放列表。",
     "description": "Info message about storage usage",
     "placeholders": {
       "PERCENTAGE": {

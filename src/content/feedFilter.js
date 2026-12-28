@@ -606,7 +606,11 @@ function extractVideoFromLockupViewModel(lockup) {
     null
 
   const videoId = lockup.contentId || tapCommand?.watchEndpoint?.videoId || ''
-  if (!videoId || videoId.startsWith('PL') || videoId.startsWith('VL')) {
+  const isPlaylistTarget =
+    Boolean(tapCommand?.browseEndpoint?.browseId?.startsWith('VL')) ||
+    ((videoId.startsWith('PL') || videoId.startsWith('VL')) &&
+      videoId.length !== 11)
+  if (!videoId || isPlaylistTarget) {
     return null
   }
 
@@ -2176,13 +2180,14 @@ export function createSubscriptionsFeedController({
         const channelsKey = `${prefix}${STORAGE_KEYS.CHANNELS}`
         const feedFilterKey = `${prefix}${STORAGE_KEYS.FEED_FILTER}`
 
+        const foldersChanged = keys.some(
+          (k) =>
+            k === folderMetaKey ||
+            k === folderLegacyKey ||
+            k.startsWith(folderV2Prefix)
+        )
+
         if (areaName === 'sync') {
-          const foldersChanged = keys.some(
-            (k) =>
-              k === folderMetaKey ||
-              k === folderLegacyKey ||
-              k.startsWith(folderV2Prefix)
-          )
           if (foldersChanged) {
             clearTimeout(syncRefreshTimer)
             syncRefreshTimer = setTimeout(() => {
@@ -2190,6 +2195,13 @@ export function createSubscriptionsFeedController({
             }, 150)
           }
           return
+        }
+
+        if (activeUserId.startsWith('local_') && foldersChanged) {
+          clearTimeout(syncRefreshTimer)
+          syncRefreshTimer = setTimeout(() => {
+            refreshAll()
+          }, 150)
         }
 
         if (Object.prototype.hasOwnProperty.call(changes, feedFilterKey)) {

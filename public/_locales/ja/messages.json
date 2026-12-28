@@ -127,6 +127,10 @@
     "message": "同期フォルダの読み込みに失敗しました（部分同期）。クラウドデータを保護するため、自動保存を一時停止しています。",
     "description": "Error message when synced folder loading fails and auto-save is paused"
   },
+  "errorLoadFoldersGeneric": {
+    "message": "フォルダの読み込みに失敗しました。データを保護するため、自動保存を一時停止しています。",
+    "description": "Generic error message when folder loading fails due to an unexpected storage error"
+  },
   "badgeNewContent": {
     "message": "新しいコンテンツ",
     "description": "Label for channels with new content"
@@ -144,7 +148,7 @@
     "description": "Label for dismiss/close button"
   },
   "storageUsageInfo": {
-    "message": "ストレージ使用量: $PERCENTAGE$% ($SIZE$ / $LIMIT$)。フォルダやチャンネル・再生リストを減らすことを検討してください。",
+    "message": "ストレージ使用量: $PERCENTAGE$%（$SIZE$ / $LIMIT$）。フォルダやチャンネル・再生リストを減らすことを検討してください。",
     "description": "Info message about storage usage",
     "placeholders": {
       "PERCENTAGE": {
@@ -324,7 +328,7 @@
     "description": "Channel videos tab option"
   },
   "filterFolderFeed": {
-    "message": "登録チャンネルを絞り込む",
+    "message": "登録チャンネルフィードを絞り込む",
     "description": "Button tooltip to filter the YouTube Subscriptions feed by this folder"
   },
   "feedFilterAll": {

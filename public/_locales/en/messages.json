@@ -127,6 +127,10 @@
     "message": "Failed to load synced folders (partial sync). Auto-save is paused to protect your cloud data.",
     "description": "Error message when synced folder loading fails and auto-save is paused"
   },
+  "errorLoadFoldersGeneric": {
+    "message": "Failed to load folders. Auto-save is paused to protect your data.",
+    "description": "Generic error message when folder loading fails due to an unexpected storage error"
+  },
   "badgeNewContent": {
     "message": "New content",
     "description": "Label for channels with new content"
