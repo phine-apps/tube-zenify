@@ -238,4 +238,57 @@ describe('MAIN World Script (src/content/main-world.js)', () => {
       },
     ])
   })
+
+  it('does not throw when badge label is an empty object structure', async () => {
+    const guide = document.createElement('ytd-guide-renderer')
+    guide.__data__ = {
+      sections: [
+        {
+          guideSubscriptionsSectionRenderer: {
+            items: [
+              {
+                guideEntryRenderer: {
+                  channelId: 'UC_BADGE_OBJ',
+                  formattedTitle: { simpleText: 'Badge Object Channel' },
+                  thumbnail: {
+                    thumbnails: [{ url: 'https://yt3.ggpht.com/avatar.jpg' }],
+                  },
+                  badges: [
+                    {
+                      metadataBadgeRenderer: {
+                        style: 'BADGE_STYLE_TYPE_VERIFIED',
+                        label: { runs: [] },
+                      },
+                    },
+                    {
+                      metadataBadgeRenderer: {
+                        style: 'BADGE_STYLE_TYPE_SIMPLE',
+                        label: { simpleText: '' },
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    }
+    document.body.appendChild(guide)
+
+    const result = await requestMainWorld(
+      'TUBE_ZENIFY_REQUEST_GUIDE_DATA',
+      'TUBE_ZENIFY_RESPONSE_GUIDE_DATA'
+    )
+
+    expect(result).toEqual([
+      {
+        id: 'UC_BADGE_OBJ',
+        name: 'Badge Object Channel',
+        icon: 'https://yt3.ggpht.com/avatar.jpg',
+        isLive: false,
+        hasNewContent: false,
+      },
+    ])
+  })
 })
