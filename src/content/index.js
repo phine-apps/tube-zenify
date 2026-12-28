@@ -589,7 +589,7 @@ function requestFromPageContext(
   })
 }
 
-async function gatherAllLibraryData() {
+export async function gatherAllLibraryData() {
   const creds = await resolveYoutubeCredentials()
   const [
     scrapedChannelsResult,
@@ -600,7 +600,13 @@ async function gatherAllLibraryData() {
     pageContextPlaylists,
   ] = await Promise.all([
     Promise.resolve(scrapeChannels()),
-    fetchChannelsFromFeed(creds),
+    fetchChannelsFromFeed(creds).catch((e) => {
+      console.warn(
+        'TubeZenify: Background channel fetch failed, falling back to DOM/guide data',
+        e
+      )
+      return {}
+    }),
     requestFromPageContext(
       'TUBE_ZENIFY_REQUEST_GUIDE_DATA',
       'TUBE_ZENIFY_RESPONSE_GUIDE_DATA'

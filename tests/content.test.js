@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { scrapeChannels } from '../src/content/index'
 
 describe('Content Script Scraper', () => {
@@ -477,6 +477,52 @@ describe('Content Script Scraper', () => {
       const persisted = chrome.storage.local.set.mock.calls[0][0].yt_credentials
       expect(persisted.apiKey).toBe('KEY_SAFE')
       expect(persisted.sapisid).toBeUndefined()
+    })
+  })
+
+  describe('gatherAllLibraryData fallback resilience', () => {
+    it('preserves DOM-scraped channels when background fetchChannelsFromFeed rejects', async () => {
+      const { gatherAllLibraryData } = await import('../src/content/index')
+      document.body.innerHTML = `
+        <script>
+          ytcfg.set({"INNERTUBE_API_KEY":"KEY_FAIL","INNERTUBE_CLIENT_VERSION":"2.4","INNERTUBE_CONTEXT":{"client":{"clientName":"WEB"},"user":{"onBehalfOfUser":"GAIA_FALLBACK"}}});
+        </script>
+        <ytd-guide-subscriptions-section-renderer>
+          <ytd-guide-entry-renderer>
+            <a id="endpoint" href="/channel/UC_LOCAL_OK">
+              <yt-img-shadow><img src="https://example.com/local.jpg"></yt-img-shadow>
+              <span class="title">Local Scraped Channel</span>
+            </a>
+          </ytd-guide-entry-renderer>
+        </ytd-guide-subscriptions-section-renderer>
+      `
+
+      const origSendMessage = chrome.runtime.sendMessage
+      chrome.runtime.sendMessage = vi.fn((msg) => {
+        if (msg?.action === 'FETCH_CHANNELS_BACKEND') {
+          return Promise.reject(new Error('Background network failure'))
+        }
+        return Promise.resolve({})
+      })
+
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      try {
+        window.history.pushState({}, '', '/')
+        const result = await gatherAllLibraryData()
+        expect(result.isLoggedIn).toBe(true)
+        expect(result.gaiaId).toBe('GAIA_FALLBACK')
+        expect(result.channels['UC_LOCAL_OK']).toBeDefined()
+        expect(result.channels['UC_LOCAL_OK'].name).toBe(
+          'Local Scraped Channel'
+        )
+      } finally {
+        warnSpy.mockRestore()
+        errSpy.mockRestore()
+        chrome.runtime.sendMessage = origSendMessage
+        window.history.pushState({}, '', '/')
+      }
     })
   })
 })

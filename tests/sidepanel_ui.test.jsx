@@ -342,4 +342,67 @@ describe('Sidepanel UI Integration', () => {
     expect(alertSpy).toHaveBeenCalledTimes(1)
     alertSpy.mockRestore()
   })
+
+  it('ignores IME composing Enter in Modal and Folder rename, and closes Modal on backdrop click without clearing folder selection', async () => {
+    const {
+      getByText,
+      getByTitle,
+      getByPlaceholderText,
+      getByDisplayValue,
+      queryByPlaceholderText,
+      queryByText,
+    } = render(<App />)
+
+    await waitFor(() => {
+      expect(getByText('Gaming')).toBeInTheDocument()
+    })
+
+    // Select Gaming folder first
+    const gamingRow = getByText('Gaming').closest('div')
+    fireEvent.click(gamingRow)
+    expect(gamingRow.className).toContain('ring-zen-accent/50')
+
+    // Open New Folder modal
+    fireEvent.click(getByTitle('folderNew'))
+    const modalInput = getByPlaceholderText('promptNewFolderName')
+    fireEvent.change(modalInput, { target: { value: '日本語フォルダ' } })
+
+    // IME composing Enter (keyCode 229 / isComposing) must NOT submit or close modal
+    fireEvent.keyDown(modalInput, {
+      key: 'Enter',
+      isComposing: true,
+      keyCode: 229,
+    })
+    expect(getByPlaceholderText('promptNewFolderName')).toBeInTheDocument()
+    expect(queryByText('日本語フォルダ')).not.toBeInTheDocument()
+
+    // Clicking modal backdrop closes modal AND preserves selected folder
+    const backdrop = modalInput.closest('.fixed')
+    fireEvent.click(backdrop)
+    expect(
+      queryByPlaceholderText('promptNewFolderName')
+    ).not.toBeInTheDocument()
+    expect(gamingRow.className).toContain('ring-zen-accent/50')
+
+    // About modal (children-only) closes on Escape key
+    fireEvent.click(getByTitle('menuSettings'))
+    fireEvent.click(getByText('menuAbout'))
+    expect(getByText('aboutTitle')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(queryByText('aboutTitle')).not.toBeInTheDocument()
+
+    // IME composing Enter during folder rename must NOT submit rename
+    const renameButtons = document.querySelectorAll(
+      'button[title="renameFolder"]'
+    )
+    fireEvent.click(renameButtons[0])
+    const renameInput = getByDisplayValue('Gaming')
+    fireEvent.change(renameInput, { target: { value: 'ゲーム' } })
+    fireEvent.keyDown(renameInput, {
+      key: 'Enter',
+      isComposing: true,
+      keyCode: 229,
+    })
+    expect(getByDisplayValue('ゲーム')).toBeInTheDocument()
+  })
 })

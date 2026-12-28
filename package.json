@@ -17,7 +17,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "preview": "vite preview",
-    "zip": "npm run build && bestzip tube-zenify.zip dist/*"
+    "zip": "node -e \"import('node:fs').then(fs => { fs.rmSync('dist', { recursive: true, force: true }); fs.rmSync('tube-zenify.zip', { force: true }); })\" && npm run build && (cd dist && ../node_modules/.bin/bestzip ../tube-zenify.zip *)"
   },
   "dependencies": {
     "clsx": "^2.1.1",

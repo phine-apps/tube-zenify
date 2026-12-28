@@ -221,6 +221,9 @@ const Folder = ({ folder }) => {
   }
 
   const handleKeyDown = (e) => {
+    if (e.nativeEvent?.isComposing || e.isComposing || e.keyCode === 229) {
+      return
+    }
     if (e.key === 'Enter') {
       handleRename()
     } else if (e.key === 'Escape') {
