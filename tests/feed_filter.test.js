@@ -1802,4 +1802,89 @@ describe('Subscriptions Feed Filter', () => {
     expect(fetchedIds).toContain('UC_BATCH_36')
     expect(fetchedIds).toContain('UC_BATCH_39')
   })
+
+  it('resets fallback video cache when switching accounts within TTL', async () => {
+    const { Storage } = await import('../src/utils/storage')
+
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML = `
+      <ytd-browse page-subtype="subscriptions">
+        <ytd-rich-grid-renderer><div id="contents"></div></ytd-rich-grid-renderer>
+      </ytd-browse>
+    `
+    chrome.runtime.id = 'ext-fallback-acct-switch'
+
+    vi.spyOn(Storage, 'getFolders').mockImplementation(async (uid) => {
+      if (uid === 'GAIA_A') {
+        return {
+          root: [
+            { id: 'f_shared', type: 'folder', name: 'A', children: ['@same'] },
+          ],
+          uncategorized: [],
+        }
+      }
+      return {
+        root: [
+          { id: 'f_shared', type: 'folder', name: 'B', children: ['@same'] },
+        ],
+        uncategorized: [],
+      }
+    })
+    vi.spyOn(Storage, 'getChannels').mockResolvedValue({
+      '@same': { id: '@same', name: 'Same' },
+    })
+    vi.spyOn(Storage, 'getFeedFilter').mockResolvedValue('f_shared')
+
+    let callCount = 0
+    const mockFetch = vi.fn().mockImplementation(async () => {
+      callCount++
+      const videoId = callCount === 1 ? 'VID_ACC_A' : 'VID_ACC_B'
+      const title = callCount === 1 ? 'Account A Video' : 'Account B Video'
+      return {
+        ok: true,
+        json: async () => ({
+          contents: [
+            {
+              videoRenderer: {
+                videoId,
+                title: { simpleText: title },
+                ownerText: {
+                  runs: [
+                    {
+                      text: 'Same',
+                      navigationEndpoint: {
+                        browseEndpoint: { canonicalBaseUrl: '/@same' },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          ],
+        }),
+      }
+    })
+
+    const controller = createSubscriptionsFeedController({
+      fetchImpl: mockFetch,
+      getCredentials: vi.fn().mockResolvedValue({
+        apiKey: 'TEST_KEY',
+        context: { client: { clientName: 'WEB', clientVersion: '2.0' } },
+        clientVersion: '2.0',
+      }),
+    })
+
+    await controller.applyExternalFilter('f_shared', 'GAIA_A')
+    await vi.waitFor(() => {
+      expect(document.querySelector('[data-video-id="VID_ACC_A"]')).toBeTruthy()
+    })
+
+    // Switch to GAIA_B within FEED_CACHE_TTL_MS -> fallback cache must reset and fetch Account B's feed
+    await controller.applyExternalFilter('f_shared', 'GAIA_B')
+    await vi.waitFor(() => {
+      expect(document.querySelector('[data-video-id="VID_ACC_B"]')).toBeTruthy()
+    })
+    expect(document.querySelector('[data-video-id="VID_ACC_A"]')).toBeNull()
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+  })
 })

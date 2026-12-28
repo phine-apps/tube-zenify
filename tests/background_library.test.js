@@ -626,5 +626,47 @@ describe('Background Library', () => {
         'https://www.gstatic.com/youtube/img/channels/default_profile_picture_default.png'
       )
     })
+
+    it('skips HTML fetch and uses X-Goog-PageId InnerTube browse for Brand Accounts in fetchPlaylistsPipeline', async () => {
+      fetchMock
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            contents: {
+              items: [
+                {
+                  gridPlaylistRenderer: {
+                    playlistId: 'PL_BRAND_1',
+                    title: { simpleText: 'Brand Account Playlist' },
+                  },
+                },
+              ],
+            },
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({}),
+        })
+
+      const playlists = await fetchPlaylistsPipeline({
+        apiKey: 'KEY',
+        context: { client: { hl: 'ja' } },
+        clientVersion: '2.2026',
+        sapisid: 'SAPISID_TEST',
+        sessionIndex: '0',
+        delegatedSessionId: '100200300',
+        sourceLabel: 'test',
+      })
+
+      expect(playlists['PL_BRAND_1']?.name).toBe('Brand Account Playlist')
+      // First fetch must be InnerTube browse with X-Goog-PageId, NOT plain HTML /feed/playlists
+      expect(fetchMock.mock.calls[0][0]).toContain(
+        '/youtubei/v1/browse?key=KEY'
+      )
+      expect(fetchMock.mock.calls[0][1].headers['X-Goog-PageId']).toBe(
+        '100200300'
+      )
+    })
   })
 })

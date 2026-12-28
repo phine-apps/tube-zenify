@@ -47,6 +47,7 @@ This section guides you through submitting an enhancement suggestion for TubeZen
    npm run dev
    ```
    With this running, changes you make to the source code will be automatically reflected in the extension.
+   > Note: Production builds (`npm run build`) bundle the isolated content script as a standalone IIFE (`dist/assets/content-index.js`), whereas `npm run dev` uses CRXJS's HMR loader. Always verify with a production build before submitting a release.
 6. **Format, lint, and run tests:**
    ```bash
    npm run format

@@ -13,7 +13,7 @@
   },
   "folderNew": {
     "message": "新規フォルダ",
-    "description": "Default name for new user created folders"
+    "description": "Default name for new user-created folders"
   },
   "searchPlaceholder": {
     "message": "チャンネルを検索...",
@@ -60,7 +60,7 @@
     "description": "Menu item to import settings"
   },
   "statusConnectionFailed": {
-    "message": "接続に失敗しました",
+    "message": "接続に失敗しました。",
     "description": "Status message when extension cannot connect to tab"
   },
   "statusOpeningYouTube": {
@@ -372,7 +372,7 @@
     "description": "Aria label for clearing the search input"
   },
   "feedFilterAriaLabel": {
-    "message": "TubeZenifyフォルダフィルター",
+    "message": "TubeZenifyフォルダ絞り込み",
     "description": "Aria label for the Subscriptions feed folder filter bar"
   },
   "errorFileReadFailed": {

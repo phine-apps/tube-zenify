@@ -366,4 +366,48 @@ describe('Background Service Worker (src/background/index.js)', () => {
       'GAIA_1_zen_feed_filter'
     )
   })
+
+  it('uses InnerTube FEchannels with X-Goog-PageId for Brand Accounts in FETCH_CHANNELS_BACKEND', async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        contents: {
+          gridChannelRenderer: {
+            channelId: 'UC_BRAND_CH',
+            title: { simpleText: 'Brand Channel' },
+          },
+        },
+      }),
+    })
+
+    const sendResponse = vi.fn()
+    onMessageHandler(
+      {
+        action: 'FETCH_CHANNELS_BACKEND',
+        apiKey: 'TEST_KEY',
+        context: { client: { clientName: 'WEB' } },
+        clientVersion: '2.20250101.00.00',
+        delegatedSessionId: '99887766',
+      },
+      {},
+      sendResponse
+    )
+
+    await vi.waitFor(() => expect(sendResponse).toHaveBeenCalled())
+
+    expect(global.fetch.mock.calls[0][0]).toContain(
+      '/youtubei/v1/browse?key=TEST_KEY'
+    )
+    expect(global.fetch.mock.calls[0][1].headers['X-Goog-PageId']).toBe(
+      '99887766'
+    )
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body).browseId).toBe(
+      'FEchannels'
+    )
+    expect(sendResponse).toHaveBeenCalledWith({
+      channels: expect.objectContaining({
+        UC_BRAND_CH: expect.objectContaining({ name: 'Brand Channel' }),
+      }),
+    })
+  })
 })

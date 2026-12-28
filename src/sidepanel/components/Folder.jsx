@@ -372,7 +372,7 @@ const Folder = ({ folder, depth = 0 }) => {
                   'p-1 rounded transition-all',
                   activeFeedFolderId === folder.id
                     ? 'bg-zen-accent/15 text-zen-accent opacity-100'
-                    : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 text-gray-300 hover:text-zen-accent hover:bg-zen-accent/10'
+                    : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 text-zen-muted hover:text-zen-accent hover:bg-zen-accent/10'
                 )}
                 title={
                   chrome.i18n.getMessage('filterFolderFeed') ||
@@ -400,7 +400,7 @@ const Folder = ({ folder, depth = 0 }) => {
               <button
                 ref={pickerToggleRef}
                 type="button"
-                className="p-1 hover:bg-zen-accent/10 text-gray-300 hover:text-zen-accent rounded transition-all"
+                className="p-1 hover:bg-zen-accent/10 text-zen-muted hover:text-zen-accent rounded transition-all"
                 title={
                   chrome.i18n.getMessage('customizeFolder') || 'Color & Icon'
                 }
@@ -413,7 +413,7 @@ const Folder = ({ folder, depth = 0 }) => {
               </button>
               <button
                 type="button"
-                className="p-1 hover:bg-zen-accent/10 text-gray-300 hover:text-zen-accent rounded transition-all"
+                className="p-1 hover:bg-zen-accent/10 text-zen-muted hover:text-zen-accent rounded transition-all"
                 title={chrome.i18n.getMessage('renameFolder') || 'Rename'}
                 onClick={(e) => {
                   e.stopPropagation()
@@ -426,7 +426,7 @@ const Folder = ({ folder, depth = 0 }) => {
               </button>
               <button
                 type="button"
-                className="p-1 hover:bg-red-50 dark:hover:bg-red-950/50 text-gray-300 hover:text-red-500 rounded transition-all"
+                className="p-1 hover:bg-red-50 dark:hover:bg-red-950/50 text-zen-muted hover:text-red-500 rounded transition-all"
                 title={chrome.i18n.getMessage('deleteFolder') || 'Delete'}
                 onClick={(e) => {
                   e.stopPropagation()

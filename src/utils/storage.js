@@ -330,24 +330,40 @@ async function collectAreaKeysToRemove(
   legacyKeyName
 ) {
   const metaKey = getScopedKey(userId, metaKeyName)
+  const chunkPrefix = getScopedKey(userId, `${v2KeyName}_`)
   const metaResult = await storageArea.get(metaKey)
-  const meta = metaResult[metaKey]
+  const meta = metaResult?.[metaKey]
 
-  const keys = [metaKey]
+  const keys = new Set([metaKey])
   if (legacyKeyName) {
-    keys.push(getScopedKey(userId, legacyKeyName))
+    keys.add(getScopedKey(userId, legacyKeyName))
   }
   if (meta && isValidChunkCount(meta.chunks)) {
     for (let i = 0; i < meta.chunks; i++) {
-      keys.push(getScopedKey(userId, `${v2KeyName}_${i}`))
+      keys.add(`${chunkPrefix}${i}`)
     }
   }
-  return keys
+
+  // Also sweep any orphan shard keys when metadata is missing or corrupted
+  try {
+    const allArea = await storageArea.get(null)
+    if (allArea && typeof allArea === 'object') {
+      for (const key of Object.keys(allArea)) {
+        if (key.startsWith(chunkPrefix)) {
+          keys.add(key)
+        }
+      }
+    }
+  } catch (_e) {
+    // Ignore if storageArea.get(null) is unavailable
+  }
+
+  return Array.from(keys)
 }
 
 export const Storage = {
   /**
-   * Get channel folder structure from sync storage
+   * Get channel folder structure (chrome.storage.sync for GAIA users; chrome.storage.local for local_* users)
    * Supports both legacy single-key and sharded storage
    * @param {string} userId
    * @returns {Promise<Object>} Folder structure
@@ -362,7 +378,7 @@ export const Storage = {
   },
 
   /**
-   * Get playlist folder structure from sync storage
+   * Get playlist folder structure (chrome.storage.sync for GAIA users; chrome.storage.local for local_* users)
    * @param {string} userId
    * @returns {Promise<Object>} Playlist folder structure
    */
@@ -385,7 +401,7 @@ export const Storage = {
   },
 
   /**
-   * Save channel folder structure to sync storage with sharding
+   * Save channel folder structure with sharding (chrome.storage.sync for GAIA users; chrome.storage.local for local_* users)
    * @param {string} userId
    * @param {Object} folders Folder structure
    * @returns {Promise<{saved: boolean, size: number, totalSize: number, warning: boolean}>}
@@ -402,7 +418,7 @@ export const Storage = {
   },
 
   /**
-   * Save playlist folder structure to sync storage with sharding
+   * Save playlist folder structure with sharding (chrome.storage.sync for GAIA users; chrome.storage.local for local_* users)
    * @param {string} userId
    * @param {Object} folders Playlist folder structure
    * @returns {Promise<{saved: boolean, size: number, totalSize: number, warning: boolean}>}

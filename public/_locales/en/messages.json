@@ -13,7 +13,7 @@
   },
   "folderNew": {
     "message": "New Folder",
-    "description": "Default name for new user created folders"
+    "description": "Default name for new user-created folders"
   },
   "searchPlaceholder": {
     "message": "Filter channels...",

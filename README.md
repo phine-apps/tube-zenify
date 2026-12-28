@@ -7,7 +7,7 @@ TubeZenify is a Chrome Extension that brings a "Zen" Chrome Side Panel to YouTub
 - **Zen Side Panel**: A clean, distraction-free Chrome Side Panel that works alongside YouTube.
 - **Channels & Playlists**: Organize both subscribed channels and created/saved playlists into nested folders via drag-and-drop, plus a Quick Access bar for Watch Later, Liked Videos, History, and All Playlists.
 - **Subscriptions Feed Filter**: Filter YouTube's Subscriptions feed (`/feed/subscriptions`) directly by any channel folder with a dedicated clean video grid.
-- **Filtering, Sorting & Batch Move**: Filter by **LIVE** or **New** status, sort by Manual, Name (A-Z), or Live & New first, customize folder colors and emoji icons, and batch-select multiple items to move at once.
+- **Filtering, Sorting & Batch Move**: Filter by **LIVE** or **New** status (Channels tab), sort by Manual, Name (A-Z), or Live & New first (Channels tab), customize folder colors and emoji icons, and batch-select multiple uncategorized items to move at once.
 - **Preferences & Dark Mode**: Choose whether clicking a channel opens its **Home** or **Videos** tab, with automatic dark mode adapting to your system theme.
 - **Inbox System**: A dedicated Uncategorized section to keep newly subscribed channels and playlists tidy.
 - **Data Sync & Backup**: Sharded Chrome Sync across devices, plus manual JSON import/export to back up and transfer your channel and playlist folder settings.
@@ -33,7 +33,7 @@ TubeZenify leverages your browser's built-in sync capabilities (`chrome.storage.
 ### ⚠️ What Does Not Sync Automatically
 
 - **Different Accounts**: Data does not sync between different Google accounts.
-- **Channel & Playlist Metadata & Active Feed Filter**: Channel names, icons, playlist metadata, and the currently active Subscriptions feed folder filter are stored locally (`chrome.storage.local`) on each device to ensure speed and privacy. Metadata is re-fetched when you open YouTube on that device.
+- **Channel/Playlist Metadata & Active Feed Filter**: Channel names, icons, playlist metadata, and the currently active Subscriptions feed folder filter are stored locally (`chrome.storage.local`) on each device to ensure speed and privacy. Metadata is re-fetched when you open YouTube on that device.
 - **UI Preferences**: Active tab, sort order, and channel link target (`Home` vs. `Videos`) are stored per device in `localStorage`.
 
 ### 🛡️ Security & Privacy

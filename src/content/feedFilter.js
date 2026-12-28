@@ -1780,6 +1780,16 @@ export function createSubscriptionsFeedController({
     const gaiaId = Identity.extractGaiaId()
     if (gaiaId) return gaiaId
 
+    if (getCredentials) {
+      try {
+        const creds = await getCredentials()
+        const onBehalf = creds?.context?.user?.onBehalfOfUser
+        if (onBehalf) return String(onBehalf)
+      } catch (_e) {
+        // Ignore credential fallback errors
+      }
+    }
+
     try {
       const res = await chrome.storage.local.get('zen_last_user_id')
       if (res?.zen_last_user_id) return res.zen_last_user_id
@@ -1798,6 +1808,12 @@ export function createSubscriptionsFeedController({
     activeUserId = uid
     if (switchedAccount) {
       folderStructure = { root: [], uncategorized: [] }
+      currentFolderVideos = []
+      currentDisplayLimit = DISPLAY_PAGE_SIZE
+      loadedChannelBatchCount = 0
+      allFolderUcIds = []
+      usingFallbackMode = false
+      resetFallbackCache()
     }
 
     try {

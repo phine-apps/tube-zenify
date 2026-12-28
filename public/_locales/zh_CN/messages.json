@@ -13,7 +13,7 @@
   },
   "folderNew": {
     "message": "新建文件夹",
-    "description": "Default name for new user created folders"
+    "description": "Default name for new user-created folders"
   },
   "searchPlaceholder": {
     "message": "搜索频道...",
@@ -404,7 +404,7 @@
     "description": "Folder color name: Amber"
   },
   "colorViolet": {
-    "message": "紫罗兰",
+    "message": "紫罗兰色",
     "description": "Folder color name: Violet"
   },
   "colorBlue": {

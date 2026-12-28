@@ -617,9 +617,7 @@ export const ZenProvider = ({ children }) => {
         if (!gaiaId) return false
         const prev = userIdRef.current
         if (!prev || prev !== gaiaId) {
-          const switched = Boolean(
-            prev && !prev.startsWith('local_') && prev !== gaiaId
-          )
+          const switched = Boolean(prev && prev !== gaiaId)
           userIdRef.current = gaiaId
           setUserId(gaiaId)
           if (switched) {
@@ -691,7 +689,11 @@ export const ZenProvider = ({ children }) => {
           }
         } else {
           setPlaylists((prev) => {
-            if (accountSwitched || Object.keys(prev).length === 0) {
+            if (
+              accountSwitched ||
+              request.isComplete ||
+              Object.keys(prev).length === 0
+            ) {
               return discovered
             }
             const prevCount = Object.keys(prev).length
@@ -967,15 +969,15 @@ export const ZenProvider = ({ children }) => {
     const data = JSON.stringify(payload, null, 2)
     const blob = new Blob([data], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
+    const now = new Date()
+    const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
     const a = document.createElement('a')
     a.href = url
-    a.download = `tubezenify_folders_${new Date()
-      .toISOString()
-      .slice(0, 10)}.json`
+    a.download = `tubezenify_folders_${localDate}.json`
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
-    URL.revokeObjectURL(url)
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }, [channelStructure, playlistStructure])
 
   const importSettings = useCallback(
