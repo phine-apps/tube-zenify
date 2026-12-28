@@ -332,4 +332,69 @@ describe('MAIN World Script (src/content/main-world.js)', () => {
       },
     ])
   })
+
+  it('matches LIVE badges with word boundaries and Chinese 直播 without false-positiving on substrings', async () => {
+    const guide = document.createElement('ytd-guide-renderer')
+    const avatarUrl = 'https://yt3.ggpht.com/avatar.jpg'
+    guide.__data__ = {
+      sections: [
+        {
+          guideSubscriptionsSectionRenderer: {
+            items: [
+              {
+                guideEntryRenderer: {
+                  channelId: 'UC_ZH_LIVE',
+                  formattedTitle: { simpleText: 'ZH Live' },
+                  thumbnail: { thumbnails: [{ url: avatarUrl }] },
+                  badges: [{ metadataBadgeRenderer: { label: '直播中' } }],
+                },
+              },
+              {
+                guideEntryRenderer: {
+                  channelId: 'UC_EN_LIVE',
+                  formattedTitle: { simpleText: 'EN Live' },
+                  thumbnail: { thumbnails: [{ url: avatarUrl }] },
+                  badges: [{ metadataBadgeRenderer: { label: 'LIVE NOW' } }],
+                },
+              },
+              {
+                guideEntryRenderer: {
+                  channelId: 'UC_DELIVER',
+                  formattedTitle: { simpleText: 'Deliver Channel' },
+                  thumbnail: { thumbnails: [{ url: avatarUrl }] },
+                  badges: [
+                    { metadataBadgeRenderer: { label: 'Fast Delivery' } },
+                  ],
+                },
+              },
+              {
+                guideEntryRenderer: {
+                  channelId: 'UC_OLIVE',
+                  formattedTitle: { simpleText: 'Olive Kitchen' },
+                  thumbnail: { thumbnails: [{ url: avatarUrl }] },
+                  badges: [
+                    { metadataBadgeRenderer: { label: 'Olive Member' } },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    }
+    document.body.appendChild(guide)
+
+    const result = await requestMainWorld(
+      'TUBE_ZENIFY_REQUEST_GUIDE_DATA',
+      'TUBE_ZENIFY_RESPONSE_GUIDE_DATA'
+    )
+
+    const byId = Object.fromEntries(result.map((c) => [c.id, c.isLive]))
+    expect(byId).toEqual({
+      UC_ZH_LIVE: true,
+      UC_EN_LIVE: true,
+      UC_DELIVER: false,
+      UC_OLIVE: false,
+    })
+  })
 })

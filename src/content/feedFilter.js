@@ -349,13 +349,21 @@ export function resolveUcChannelIds(channelIds, channelsMap = {}) {
  * Parses a YouTube channel Atom RSS XML feed (/feeds/videos.xml?channel_id=UC...)
  * into normalized video objects with exact publishedAt timestamps for accurate sorting.
  */
-export function parseChannelRssXml(xmlText, fallbackChannelId = '', locale) {
-  if (!xmlText || typeof xmlText !== 'string') return []
-  if (typeof DOMParser === 'undefined') return []
+function parseChannelRssXmlResult(xmlText, fallbackChannelId = '', locale) {
+  if (!xmlText || typeof xmlText !== 'string') {
+    return { ok: false, videos: [] }
+  }
+  if (typeof DOMParser === 'undefined') return { ok: false, videos: [] }
 
   const parser = new DOMParser()
   const doc = parser.parseFromString(xmlText, 'text/xml')
-  if (!doc || doc.querySelector('parsererror')) return []
+  if (
+    !doc ||
+    doc.querySelector('parsererror') ||
+    doc.documentElement?.localName?.toLowerCase() !== 'feed'
+  ) {
+    return { ok: false, videos: [] }
+  }
 
   const entries = Array.from(doc.getElementsByTagName('entry'))
   const videos = []
@@ -426,25 +434,36 @@ export function parseChannelRssXml(xmlText, fallbackChannelId = '', locale) {
     })
   }
 
-  return videos
+  return { ok: true, videos }
+}
+
+export function parseChannelRssXml(xmlText, fallbackChannelId = '', locale) {
+  return parseChannelRssXmlResult(xmlText, fallbackChannelId, locale).videos
+}
+
+async function fetchChannelRssVideosResult(channelId, fetchImpl = fetch) {
+  if (!channelId || !channelId.startsWith('UC')) {
+    return { ok: false, videos: [] }
+  }
+  try {
+    const res = await fetchImpl(
+      `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`,
+      { credentials: 'omit' }
+    )
+    if (!res.ok) return { ok: false, videos: [] }
+    const xmlText = await res.text()
+    return parseChannelRssXmlResult(xmlText, channelId)
+  } catch (_e) {
+    return { ok: false, videos: [] }
+  }
 }
 
 /**
  * Fetches a single channel's latest 15 videos directly via YouTube's same-origin RSS feed.
  */
 export async function fetchChannelRssVideos(channelId, fetchImpl = fetch) {
-  if (!channelId || !channelId.startsWith('UC')) return []
-  try {
-    const res = await fetchImpl(
-      `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`,
-      { credentials: 'omit' }
-    )
-    if (!res.ok) return []
-    const xmlText = await res.text()
-    return parseChannelRssXml(xmlText, channelId)
-  } catch (_e) {
-    return []
-  }
+  const result = await fetchChannelRssVideosResult(channelId, fetchImpl)
+  return result.videos
 }
 
 /**
@@ -472,8 +491,8 @@ export async function fetchFolderRssVideos(
         }
       }
 
-      const videos = await fetchChannelRssVideos(cid, fetchImpl)
-      if (cache) {
+      const { ok, videos } = await fetchChannelRssVideosResult(cid, fetchImpl)
+      if (cache && ok) {
         cache.set(cid, { videos, ts: Date.now() })
       }
       resultsByChannel[idx] = videos

@@ -1,114 +1,151 @@
 {
   "extensionName": {
-    "message": "TubeZenify"
+    "message": "TubeZenify",
+    "description": "Name of the extension"
   },
   "extensionDescription": {
-    "message": "登録チャンネルや再生リストを整理して、視聴環境を整えましょう。"
+    "message": "登録チャンネルや再生リストを整理して、視聴環境を整えましょう。",
+    "description": "Description of the extension"
   },
   "folderUncategorized": {
-    "message": "未分類"
+    "message": "未分類",
+    "description": "Default folder for new channels"
   },
   "folderNew": {
-    "message": "新規フォルダ"
+    "message": "新規フォルダ",
+    "description": "Default name for new user created folders"
   },
   "searchPlaceholder": {
-    "message": "チャンネルを検索..."
+    "message": "チャンネルを検索...",
+    "description": "Placeholder text for search input"
   },
   "promptNewFolderName": {
-    "message": "フォルダ名を入力..."
+    "message": "フォルダ名を入力...",
+    "description": "Placeholder text for folder name input"
   },
   "errorDuplicateFolder": {
-    "message": "その名前のフォルダは既に存在します。"
+    "message": "その名前のフォルダは既に存在します。",
+    "description": "Error message when folder name is taken"
   },
   "confirmDeleteFolder": {
-    "message": "このフォルダを削除しますか？ チャンネルは「未分類」に移動されます。"
+    "message": "このフォルダを削除しますか？ チャンネルは「未分類」に移動されます。",
+    "description": "Confirmation prompt before deleting a folder"
   },
   "confirmImportSwaps": {
-    "message": "インポートすると現在のフォルダ構成が上書きされます。よろしいですか？"
+    "message": "インポートすると現在のフォルダ構成が上書きされます。よろしいですか？",
+    "description": "Confirmation prompt before importing settings"
   },
   "importSuccess": {
-    "message": "インポートが完了しました！"
+    "message": "インポートが完了しました！",
+    "description": "Success message after import"
   },
   "importFailed": {
-    "message": "インポートに失敗しました: "
+    "message": "インポートに失敗しました: ",
+    "description": "Error message prefix when import fails"
   },
   "noFolders": {
-    "message": "フォルダを作成して整理を始めましょう。"
+    "message": "フォルダを作成して整理を始めましょう",
+    "description": "Empty state message for folder list"
   },
   "menuReload": {
-    "message": "拡張機能を再読み込み"
+    "message": "拡張機能を再読み込み",
+    "description": "Menu item to reload the extension page"
   },
   "menuExport": {
-    "message": "設定をエクスポート"
+    "message": "設定をエクスポート",
+    "description": "Menu item to export settings"
   },
   "menuImport": {
-    "message": "設定をインポート"
+    "message": "設定をインポート",
+    "description": "Menu item to import settings"
   },
   "statusConnectionFailed": {
-    "message": "接続に失敗しました"
+    "message": "接続に失敗しました",
+    "description": "Status message when extension cannot connect to tab"
   },
   "statusOpeningYouTube": {
-    "message": "ライブラリ取得のためYouTubeを開いています..."
+    "message": "ライブラリ取得のためYouTubeを開いています...",
+    "description": "Status message while waiting for YouTube tab"
   },
   "statusLoginRequired": {
-    "message": "YouTubeへのログインが必要です。"
+    "message": "YouTubeへのログインが必要です。",
+    "description": "Status message when user is not logged in"
   },
   "actionRetry": {
-    "message": "再試行"
+    "message": "再試行",
+    "description": "Action to retry connection"
   },
   "actionOpenYouTube": {
-    "message": "YouTubeを開く"
+    "message": "YouTubeを開く",
+    "description": "Action to open/focus YouTube tab"
   },
   "statusConnectionFailedDetail": {
-    "message": "接続に失敗しました。YouTubeが開いているか確認してください。"
+    "message": "接続に失敗しました。YouTubeが開いているか確認してください。",
+    "description": "Detailed error message when connection fails"
   },
   "renameFolder": {
-    "message": "名前を変更"
+    "message": "名前を変更",
+    "description": "Action to rename a folder"
   },
   "deleteFolder": {
-    "message": "削除"
+    "message": "削除",
+    "description": "Action to delete a folder"
   },
   "menuSettings": {
-    "message": "設定"
+    "message": "設定",
+    "description": "Action to open settings menu"
   },
   "badgeLive": {
-    "message": "ライブ配信中"
+    "message": "ライブ配信中",
+    "description": "Label for live streams"
   },
   "errorBoundaryTitle": {
-    "message": "エラーが発生しました"
+    "message": "エラーが発生しました",
+    "description": "Title for the error screen"
   },
   "errorBoundaryDescription": {
-    "message": "データの更新が必要かもしれません。拡張機能を再読み込みしてください。"
+    "message": "データの更新が必要かもしれません。拡張機能を再読み込みしてください。",
+    "description": "Instructions for the user on the error screen"
   },
   "errorBoundaryReload": {
-    "message": "拡張機能を再読み込み"
+    "message": "拡張機能を再読み込み",
+    "description": "Button to reload the extension on the error screen"
   },
   "noSearchResults": {
-    "message": "該当するチャンネルが見つかりませんでした。"
+    "message": "該当するチャンネルが見つかりませんでした。",
+    "description": "Message shown when search returns no results"
   },
   "expandAll": {
-    "message": "すべて展開"
+    "message": "すべて展開",
+    "description": "Button to expand all folders"
   },
   "collapseAll": {
-    "message": "すべて折りたたむ"
+    "message": "すべて折りたたむ",
+    "description": "Button to collapse all folders"
   },
   "errorLoadFolders": {
-    "message": "同期フォルダの読み込みに失敗しました（部分同期）。クラウドデータを保護するため、自動保存を一時停止しています。"
+    "message": "同期フォルダの読み込みに失敗しました（部分同期）。クラウドデータを保護するため、自動保存を一時停止しています。",
+    "description": "Error message when synced folder loading fails and auto-save is paused"
   },
   "badgeNewContent": {
-    "message": "新しいコンテンツ"
+    "message": "新しいコンテンツ",
+    "description": "Label for channels with new content"
   },
   "cancel": {
-    "message": "キャンセル"
+    "message": "キャンセル",
+    "description": "Label for cancel button"
   },
   "create": {
-    "message": "作成"
+    "message": "作成",
+    "description": "Label for create button"
   },
   "dismiss": {
-    "message": "閉じる"
+    "message": "閉じる",
+    "description": "Label for dismiss/close button"
   },
   "storageUsageInfo": {
     "message": "ストレージ使用量: $PERCENTAGE$% ($SIZE$ / $LIMIT$)。フォルダやチャンネル・再生リストを減らすことを検討してください。",
+    "description": "Info message about storage usage",
     "placeholders": {
       "PERCENTAGE": {
         "content": "$1"
@@ -122,103 +159,136 @@
     }
   },
   "statusMigrating": {
-    "message": "データを移行しています..."
+    "message": "データを移行しています...",
+    "description": "Status message while migrating data between identities"
   },
   "statusLoading": {
-    "message": "スペースを読み込んでいます..."
+    "message": "スペースを読み込んでいます...",
+    "description": "Status message while initial data is loading"
   },
   "syncEnabled": {
-    "message": "クラウド同期有効"
+    "message": "クラウド同期有効",
+    "description": "Status message when cloud sync is active"
   },
   "syncDisabled": {
-    "message": "ローカル保存のみ"
+    "message": "ローカル保存のみ",
+    "description": "Status message when data is only stored locally"
   },
   "menuAbout": {
-    "message": "TubeZenifyについて"
+    "message": "TubeZenifyについて",
+    "description": "Menu item to open the about modal"
   },
   "aboutTitle": {
-    "message": "TubeZenifyについて"
+    "message": "TubeZenifyについて",
+    "description": "Title of the about modal"
   },
   "aboutDisclaimer": {
-    "message": "TubeZenifyは非公式の拡張機能であり、YouTube™とは提携していません。"
+    "message": "TubeZenifyは非公式の拡張機能であり、YouTube™とは提携していません。",
+    "description": "Disclaimer text"
   },
   "aboutWarranty": {
-    "message": "YouTubeの仕様変更に伴い、機能が利用できなくなる可能性があります。"
+    "message": "YouTubeの仕様変更に伴い、機能が利用できなくなる可能性があります。",
+    "description": "Warranty disclaimer"
   },
   "aboutPrivacy": {
-    "message": "すべてのデータは、お使いのデバイスおよび個人のGoogleアカウントストレージを介して処理されます。"
+    "message": "すべてのデータは、お使いのデバイスおよび個人のGoogleアカウントストレージを介して処理されます。",
+    "description": "Privacy note"
   },
   "labelMaintenance": {
-    "message": "メンテナンス"
+    "message": "メンテナンス",
+    "description": "Label for maintenance section in settings"
   },
   "labelLocalBackup": {
-    "message": "ローカルバックアップ"
+    "message": "ローカルバックアップ",
+    "description": "Label for backup section in settings"
   },
   "labelInfo": {
-    "message": "情報"
+    "message": "情報",
+    "description": "Label for info section in settings"
   },
   "tabChannels": {
-    "message": "チャンネル"
+    "message": "チャンネル",
+    "description": "Tab label for subscribed channels"
   },
   "tabPlaylists": {
-    "message": "再生リスト"
+    "message": "再生リスト",
+    "description": "Tab label for playlists and library"
   },
   "quickAccessTitle": {
-    "message": "クイックアクセス"
+    "message": "クイックアクセス",
+    "description": "Section title for quick access links"
   },
   "quickWatchLater": {
-    "message": "後で見る"
+    "message": "後で見る",
+    "description": "Quick link to Watch Later playlist"
   },
   "quickLikedVideos": {
-    "message": "高く評価した動画"
+    "message": "高く評価した動画",
+    "description": "Quick link to Liked Videos playlist"
   },
   "quickHistory": {
-    "message": "履歴"
+    "message": "履歴",
+    "description": "Quick link to Watch History"
   },
   "quickAllPlaylists": {
-    "message": "すべての再生リスト"
+    "message": "すべての再生リスト",
+    "description": "Quick link to all playlists page"
   },
   "searchPlaylistsPlaceholder": {
-    "message": "再生リストを検索..."
+    "message": "再生リストを検索...",
+    "description": "Placeholder text for playlist search input"
   },
   "noPlaylistSearchResults": {
-    "message": "該当する再生リストが見つかりませんでした。"
+    "message": "該当する再生リストが見つかりませんでした。",
+    "description": "Message shown when playlist search returns no results"
   },
   "confirmDeletePlaylistFolder": {
-    "message": "このフォルダを削除しますか？ 再生リストは「未分類」に移動されます。"
+    "message": "このフォルダを削除しますか？ 再生リストは「未分類」に移動されます。",
+    "description": "Confirmation prompt before deleting a playlist folder"
   },
   "noPlaylistsFound": {
-    "message": "作成・保存済みの再生リストが見つかりませんでした。（「後で見る」や「高く評価した動画」は上部のクイックアクセスから開けます）"
+    "message": "作成・保存済みの再生リストが見つかりませんでした。（「後で見る」や「高く評価した動画」は上部のクイックアクセスから開けます。）",
+    "description": "Empty state message when no playlists are found"
   },
   "filterLive": {
-    "message": "LIVE"
+    "message": "LIVE",
+    "description": "Filter chip label for live channels"
   },
   "filterNew": {
-    "message": "新着"
+    "message": "新着",
+    "description": "Filter chip label for channels with new content"
   },
   "sortLabel": {
-    "message": "並び順"
+    "message": "並び順",
+    "description": "Aria label for sort selector"
   },
   "sortManual": {
-    "message": "手動"
+    "message": "手動",
+    "description": "Manual sort order option"
   },
   "sortName": {
-    "message": "名前順 (A-Z)"
+    "message": "名前順 (A-Z)",
+    "description": "Alphabetical sort order option"
   },
   "sortStatus": {
-    "message": "LIVE・新着優先"
+    "message": "LIVE・新着優先",
+    "description": "Status priority sort order option"
   },
   "batchOrganize": {
-    "message": "複数選択して移動"
+    "message": "複数選択して移動",
+    "description": "Tooltip for batch selection toggle"
   },
   "batchSelectAll": {
-    "message": "すべて選択"
+    "message": "すべて選択",
+    "description": "Button to select all uncategorized items"
   },
   "batchDeselectAll": {
-    "message": "選択解除"
+    "message": "選択解除",
+    "description": "Button to deselect all items"
   },
   "batchSelected": {
     "message": "$COUNT$件選択",
+    "description": "Label showing number of selected items in batch mode",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -226,73 +296,96 @@
     }
   },
   "batchMove": {
-    "message": "移動"
+    "message": "移動",
+    "description": "Button to move selected items to target folder"
   },
   "customizeFolder": {
-    "message": "色とアイコン"
+    "message": "色とアイコン",
+    "description": "Label for folder color and emoji customization"
   },
   "actionReset": {
-    "message": "リセット"
+    "message": "リセット",
+    "description": "Button to reset custom folder icon"
   },
   "labelPreferences": {
-    "message": "表示・動作設定"
+    "message": "表示・動作設定",
+    "description": "Settings menu section header for preferences"
   },
   "prefChannelOpenTarget": {
-    "message": "チャンネル遷移先"
+    "message": "チャンネル遷移先",
+    "description": "Label for channel click destination setting"
   },
   "prefChannelTargetHome": {
-    "message": "ホーム"
+    "message": "ホーム",
+    "description": "Channel home tab option"
   },
   "prefChannelTargetVideos": {
-    "message": "動画一覧"
+    "message": "動画一覧",
+    "description": "Channel videos tab option"
   },
   "filterFolderFeed": {
-    "message": "登録チャンネルを絞り込む"
+    "message": "登録チャンネルを絞り込む",
+    "description": "Button tooltip to filter the YouTube Subscriptions feed by this folder"
   },
   "feedFilterAll": {
-    "message": "すべて"
+    "message": "すべて",
+    "description": "Chip label to show all channels in Subscriptions feed"
   },
   "feedFilterActive": {
-    "message": "フィード絞り込み中:"
+    "message": "フィード絞り込み中:",
+    "description": "Label prefix in active feed filter banner"
   },
   "feedFilterClear": {
-    "message": "絞り込みを解除"
+    "message": "絞り込みを解除",
+    "description": "Button to clear active Subscriptions feed filter"
   },
   "feedFilterNoMatches": {
-    "message": "スキャン済みの動画に該当がありません。「さらに読み込む」で過去の動画を追加検索できます。"
+    "message": "スキャン済みの動画に該当がありません。「さらに読み込む」で過去の動画を追加検索できます。",
+    "description": "Message shown on Subscriptions page when no scanned videos match the selected folder"
   },
   "feedFilterNoMatchesAllScanned": {
-    "message": "このフォルダに該当する動画が見つかりませんでした。"
+    "message": "このフォルダに該当する動画が見つかりませんでした。",
+    "description": "Message shown on Subscriptions page when no videos match the selected folder and no more pages can be loaded"
   },
   "feedFilterLoadMore": {
-    "message": "さらに読み込む"
+    "message": "さらに読み込む",
+    "description": "Button to scan older videos on Subscriptions page"
   },
   "feedFilterLoading": {
-    "message": "登録チャンネルの動画を検索中..."
+    "message": "登録チャンネルの動画を検索中...",
+    "description": "Status text while scanning subscription pages in memory"
   },
   "actionOpenExtension": {
-    "message": "TubeZenifyを開く"
+    "message": "TubeZenifyを開く",
+    "description": "Tooltip for the browser toolbar action icon"
   },
   "errorFolderNameTooLong": {
-    "message": "フォルダ名が長すぎます（最大200文字）。"
+    "message": "フォルダ名が長すぎます（最大200文字）。",
+    "description": "Error message when folder name exceeds 200 characters"
   },
   "actionClearSearch": {
-    "message": "検索をクリア"
+    "message": "検索をクリア",
+    "description": "Aria label for clearing the search input"
   },
   "feedFilterAriaLabel": {
-    "message": "TubeZenifyフォルダフィルター"
+    "message": "TubeZenifyフォルダフィルター",
+    "description": "Aria label for the Subscriptions feed folder filter bar"
   },
   "errorFileReadFailed": {
-    "message": "ファイルの読み込みに失敗しました。"
+    "message": "ファイルの読み込みに失敗しました。",
+    "description": "Fallback error detail when FileReader fails"
   },
   "errorImportFileTooLarge": {
-    "message": "インポートファイルが大きすぎます（最大10MB）。"
+    "message": "インポートファイルが大きすぎます（最大10MB）。",
+    "description": "Error message when imported JSON file exceeds 10MB"
   },
   "errorImportInvalidStructure": {
-    "message": "バックアップファイルの形式が正しくありません。"
+    "message": "バックアップファイルの形式が正しくありません。",
+    "description": "Error message when imported JSON root is not an object"
   },
   "errorSyncLimitExceeded": {
     "message": "合計データサイズ（$SIZE$KB）が同期ストレージの上限（$LIMIT$KB）を超えています。",
+    "description": "Error message when imported data exceeds Chrome Sync storage quota",
     "placeholders": {
       "SIZE": {
         "content": "$1"
@@ -303,21 +396,27 @@
     }
   },
   "colorAmber": {
-    "message": "アンバー"
+    "message": "アンバー",
+    "description": "Folder color name: Amber"
   },
   "colorViolet": {
-    "message": "バイオレット"
+    "message": "バイオレット",
+    "description": "Folder color name: Violet"
   },
   "colorBlue": {
-    "message": "ブルー"
+    "message": "ブルー",
+    "description": "Folder color name: Blue"
   },
   "colorEmerald": {
-    "message": "エメラルド"
+    "message": "エメラルド",
+    "description": "Folder color name: Emerald"
   },
   "colorRose": {
-    "message": "ローズ"
+    "message": "ローズ",
+    "description": "Folder color name: Rose"
   },
   "colorSlate": {
-    "message": "スレート"
+    "message": "スレート",
+    "description": "Folder color name: Slate"
   }
 }

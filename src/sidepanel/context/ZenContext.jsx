@@ -272,6 +272,7 @@ export const ZenProvider = ({ children }) => {
 
     const migrateAndLoad = async () => {
       try {
+        setIsMigrating(false)
         // 1. Migrate from local fallback to GAIA account before loading
         if (!userId.startsWith('local_')) {
           const localId = localStorage.getItem('tubezenify_local_user_id')
@@ -321,15 +322,29 @@ export const ZenProvider = ({ children }) => {
 
             if (shouldMigrateChannels || shouldMigratePlaylists) {
               setIsMigrating(true)
-              if (shouldMigrateChannels) {
-                await Storage.saveFolders(userId, localData)
-                await Storage.saveChannels(userId, localChannels)
+              try {
+                if (shouldMigrateChannels) {
+                  await Storage.saveFolders(userId, localData)
+                  await Storage.saveChannels(userId, localChannels)
+                }
+                if (cancelled) return
+                if (shouldMigratePlaylists) {
+                  await Storage.savePlaylistFolders(userId, localPlaylistData)
+                  await Storage.savePlaylists(userId, localPlaylists)
+                }
+                if (cancelled) return
+                try {
+                  await Storage.clearUserData(localId)
+                } catch (cleanupErr) {
+                  console.warn(
+                    'Failed to clear migrated local user data',
+                    cleanupErr
+                  )
+                }
+                localStorage.removeItem('tubezenify_local_user_id')
+              } finally {
+                if (!cancelled) setIsMigrating(false)
               }
-              if (shouldMigratePlaylists) {
-                await Storage.savePlaylistFolders(userId, localPlaylistData)
-                await Storage.savePlaylists(userId, localPlaylists)
-              }
-              if (!cancelled) setIsMigrating(false)
             }
           }
         }
@@ -438,6 +453,7 @@ export const ZenProvider = ({ children }) => {
 
     return () => {
       cancelled = true
+      setIsMigrating(false)
     }
   }, [userId, reloadNonce])
 

@@ -4,7 +4,7 @@
     "description": "Name of the extension"
   },
   "extensionDescription": {
-    "message": "Does your subscription feed spark joy? Zenify it now.",
+    "message": "Organize your subscribed channels and playlists into folders for a calmer YouTube experience.",
     "description": "Description of the extension"
   },
   "folderUncategorized": {
@@ -104,7 +104,7 @@
     "description": "Title for the error screen"
   },
   "errorBoundaryDescription": {
-    "message": "Refreshed data might be needed. Please reload the extension.",
+    "message": "Your data may need to be refreshed. Please reload the extension.",
     "description": "Instructions for the user on the error screen"
   },
   "errorBoundaryReload": {

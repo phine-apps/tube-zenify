@@ -524,4 +524,57 @@ describe('Sidepanel UI Integration', () => {
 
     expect(queryByText('folderUncategorized')).not.toBeInTheDocument()
   })
+
+  it('rejects oversized import files (>10MB) before invoking FileReader', async () => {
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    const readAsTextSpy = vi.spyOn(FileReader.prototype, 'readAsText')
+
+    const { container, queryByText } = render(<App />)
+    await waitFor(() => {
+      expect(queryByText('statusLoading')).not.toBeInTheDocument()
+    })
+
+    const fileInput = container.querySelector('input[type="file"]')
+    const hugeFile = new File(['x'], 'huge.json', { type: 'application/json' })
+    Object.defineProperty(hugeFile, 'size', { value: 10 * 1024 * 1024 + 1 })
+
+    fireEvent.change(fileInput, { target: { files: [hugeFile] } })
+
+    expect(alertSpy).toHaveBeenCalledWith('importFailederrorImportFileTooLarge')
+    expect(readAsTextSpy).not.toHaveBeenCalled()
+
+    alertSpy.mockRestore()
+    readAsTextSpy.mockRestore()
+  })
+
+  it('closes folder appearance picker on Escape and outside click, and exposes focus-within action visibility', async () => {
+    Storage.getFolders.mockResolvedValue({
+      root: [{ id: 'f_1', type: 'folder', name: 'Tech', children: [] }],
+      uncategorized: [],
+    })
+
+    const { getByTitle, queryByText } = render(<App />)
+    await waitFor(() => {
+      expect(queryByText('statusLoading')).not.toBeInTheDocument()
+    })
+
+    const customizeBtn = getByTitle('customizeFolder')
+    expect(customizeBtn.parentElement.className).toContain(
+      'group-focus-within:opacity-100'
+    )
+    const filterBtn = getByTitle('filterFolderFeed')
+    expect(filterBtn.className).toContain('group-focus-within:opacity-100')
+
+    // Open appearance picker, then close via Escape
+    fireEvent.click(customizeBtn)
+    expect(queryByText('customizeFolder')).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(queryByText('customizeFolder')).not.toBeInTheDocument()
+
+    // Re-open appearance picker, then close via outside mousedown
+    fireEvent.click(customizeBtn)
+    expect(queryByText('customizeFolder')).toBeInTheDocument()
+    fireEvent.mouseDown(document.body)
+    expect(queryByText('customizeFolder')).not.toBeInTheDocument()
+  })
 })

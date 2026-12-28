@@ -121,8 +121,9 @@
               const label = extractText(r.label).toLowerCase()
               return (
                 r.style === 'BADGE_STYLE_TYPE_LIVE_NOW' ||
-                label.includes('live') ||
-                label.includes('ライブ')
+                /\blive\b/.test(label) ||
+                label.includes('ライブ') ||
+                label.includes('直播')
               )
             })
           }

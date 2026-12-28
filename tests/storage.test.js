@@ -358,4 +358,71 @@ describe('Storage Utils', () => {
       `${userId}_${STORAGE_KEYS.FOLDERS_V2}_0`
     )
   })
+
+  it('stores and reads local_* user folders in chrome.storage.local without touching chrome.storage.sync', async () => {
+    const localUser = 'local_abc123'
+    const data = {
+      root: [{ id: 'f_loc', type: 'folder', name: 'Offline', children: [] }],
+      uncategorized: [],
+    }
+    const localStore = {}
+    chrome.storage.local.set.mockImplementation(async (obj) => {
+      Object.assign(localStore, obj)
+    })
+    chrome.storage.local.get.mockImplementation(async (keys) => {
+      if (keys === null) return { ...localStore }
+      const keyList = Array.isArray(keys) ? keys : [keys]
+      const res = {}
+      for (const k of keyList) {
+        if (k in localStore) res[k] = localStore[k]
+      }
+      return res
+    })
+
+    const saveRes = await Storage.saveFolders(localUser, data)
+    expect(saveRes.saved).toBe(true)
+    expect(saveRes.warning).toBe(false)
+    expect(chrome.storage.local.set).toHaveBeenCalled()
+    expect(chrome.storage.sync.set).not.toHaveBeenCalled()
+
+    const loaded = await Storage.getFolders(localUser)
+    expect(loaded).toEqual(data)
+    expect(chrome.storage.sync.get).not.toHaveBeenCalled()
+  })
+
+  it('falls back to chrome.storage.sync for legacy local_* data and clears both areas in clearUserData', async () => {
+    const localUser = 'local_legacy_1'
+    const legacyData = {
+      root: [
+        { id: 'f_leg', type: 'folder', name: 'Legacy Sync', children: [] },
+      ],
+      uncategorized: [],
+    }
+    const metaKey = `${localUser}_${STORAGE_KEYS.FOLDERS_META}`
+    const chunk0Key = `${localUser}_${STORAGE_KEYS.FOLDERS_V2}_0`
+    chrome.storage.sync.get.mockImplementation(async (keys) => {
+      const keyList = Array.isArray(keys) ? keys : [keys]
+      const res = {}
+      if (keyList.includes(metaKey)) res[metaKey] = { chunks: 1, size: 100 }
+      if (keyList.includes(chunk0Key))
+        res[chunk0Key] = JSON.stringify(legacyData)
+      return res
+    })
+
+    const loaded = await Storage.getFolders(localUser)
+    expect(loaded).toEqual(legacyData)
+
+    await Storage.clearUserData(localUser)
+    expect(chrome.storage.sync.remove).toHaveBeenCalledWith(
+      expect.arrayContaining([metaKey, chunk0Key])
+    )
+    expect(chrome.storage.local.remove).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        metaKey,
+        `${localUser}_${STORAGE_KEYS.CHANNELS}`,
+        `${localUser}_${STORAGE_KEYS.PLAYLISTS}`,
+        `${localUser}_${STORAGE_KEYS.FEED_FILTER}`,
+      ])
+    )
+  })
 })
