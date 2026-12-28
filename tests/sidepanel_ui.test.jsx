@@ -524,4 +524,26 @@ describe('Sidepanel UI Integration', () => {
 
     expect(queryByText('folderUncategorized')).not.toBeInTheDocument()
   })
+
+  it('rejects oversized import files (>10MB) before invoking FileReader', async () => {
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    const readAsTextSpy = vi.spyOn(FileReader.prototype, 'readAsText')
+
+    const { container, queryByText } = render(<App />)
+    await waitFor(() => {
+      expect(queryByText('statusLoading')).not.toBeInTheDocument()
+    })
+
+    const fileInput = container.querySelector('input[type="file"]')
+    const hugeFile = new File(['x'], 'huge.json', { type: 'application/json' })
+    Object.defineProperty(hugeFile, 'size', { value: 10 * 1024 * 1024 + 1 })
+
+    fireEvent.change(fileInput, { target: { files: [hugeFile] } })
+
+    expect(alertSpy).toHaveBeenCalledWith('importFailederrorImportFileTooLarge')
+    expect(readAsTextSpy).not.toHaveBeenCalled()
+
+    alertSpy.mockRestore()
+    readAsTextSpy.mockRestore()
+  })
 })

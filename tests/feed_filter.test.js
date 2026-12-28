@@ -164,6 +164,74 @@ describe('Subscriptions Feed Filter', () => {
     expect(mockFetch).toHaveBeenCalledTimes(2)
   })
 
+  it('does not cache HTTP, network, or XML parse errors in RSS cache, while still caching legitimate empty feeds', async () => {
+    const xmlGood = `<?xml version="1.0" encoding="UTF-8"?>
+      <feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns="http://www.w3.org/2005/Atom">
+        <entry>
+          <yt:videoId>VID_RECOVERED</yt:videoId>
+          <yt:channelId>UC_FLAKY</yt:channelId>
+          <title>Recovered Video</title>
+          <published>2026-04-06T00:00:00+00:00</published>
+        </entry>
+      </feed>`
+    const xmlEmpty = `<?xml version="1.0" encoding="UTF-8"?>
+      <feed xmlns="http://www.w3.org/2005/Atom"></feed>`
+
+    let flakyAttempts = 0
+    const mockFetch = vi.fn(async (url) => {
+      if (url.includes('UC_FLAKY')) {
+        flakyAttempts++
+        if (flakyAttempts === 1) return { ok: false, status: 429 }
+        if (flakyAttempts === 2) throw new Error('Network reset')
+        if (flakyAttempts === 3) {
+          return { ok: true, text: async () => '<html><body>502</body></html>' }
+        }
+        return { ok: true, text: async () => xmlGood }
+      }
+      return { ok: true, text: async () => xmlEmpty }
+    })
+
+    const cache = new Map()
+
+    // Attempt 1: UC_FLAKY 429 (not cached), UC_EMPTY valid empty (cached)
+    const r1 = await fetchFolderRssVideos(['UC_FLAKY', 'UC_EMPTY'], {
+      fetchImpl: mockFetch,
+      cache,
+    })
+    expect(r1).toEqual([])
+    expect(cache.has('UC_FLAKY')).toBe(false)
+    expect(cache.has('UC_EMPTY')).toBe(true)
+
+    // Attempt 2: UC_FLAKY network error (not cached); UC_EMPTY served from cache
+    const r2 = await fetchFolderRssVideos(['UC_FLAKY', 'UC_EMPTY'], {
+      fetchImpl: mockFetch,
+      cache,
+    })
+    expect(r2).toEqual([])
+    expect(cache.has('UC_FLAKY')).toBe(false)
+
+    // Attempt 3: UC_FLAKY invalid XML / parsererror (not cached)
+    const r3 = await fetchFolderRssVideos(['UC_FLAKY', 'UC_EMPTY'], {
+      fetchImpl: mockFetch,
+      cache,
+    })
+    expect(r3).toEqual([])
+    expect(cache.has('UC_FLAKY')).toBe(false)
+
+    // Attempt 4: UC_FLAKY recovers with HTTP 200 valid XML -> cached
+    const r4 = await fetchFolderRssVideos(['UC_FLAKY', 'UC_EMPTY'], {
+      fetchImpl: mockFetch,
+      cache,
+    })
+    expect(r4.map((v) => v.videoId)).toEqual(['VID_RECOVERED'])
+    expect(cache.has('UC_FLAKY')).toBe(true)
+    // UC_EMPTY was only fetched once across all 4 calls
+    const emptyCalls = mockFetch.mock.calls.filter(([u]) =>
+      u.includes('UC_EMPTY')
+    )
+    expect(emptyCalls).toHaveLength(1)
+  })
+
   it('extracts videos from both videoRenderer and lockupViewModel plus continuation tokens', () => {
     const mockApiResponse = {
       contents: {

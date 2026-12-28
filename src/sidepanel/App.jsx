@@ -217,6 +217,16 @@ const MainLayout = () => {
             onChange={(e) => {
               const file = e.target.files[0]
               if (!file) return
+              if (file.size > 10 * 1024 * 1024) {
+                alert(
+                  (chrome.i18n.getMessage('importFailed') ||
+                    'Failed to import: ') +
+                    (chrome.i18n.getMessage('errorImportFileTooLarge') ||
+                      'File is too large (max 10MB).')
+                )
+                e.target.value = ''
+                return
+              }
               const reader = new FileReader()
               reader.onload = (event) => {
                 importSettings(event.target.result)
