@@ -210,7 +210,7 @@ chrome.sidePanel
   .catch((error) => console.error(error))
 
 // Handle fetch requests from content script and sidepanel orchestration
-chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (!request || typeof request !== 'object') return false
 
   if (request.action === 'FETCH_CHANNELS_BACKEND') {
@@ -263,10 +263,14 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
       sendResponse({ cleared: false })
       return false
     }
+    const senderTabId = sender?.tab?.id
     chrome.tabs.query(
       { url: '*://*.youtube.com/feed/subscriptions*' },
       (tabs) => {
-        if (Array.isArray(tabs) && tabs.length > 0) {
+        const remainingSubTabs = Array.isArray(tabs)
+          ? tabs.filter((t) => t?.id !== senderTabId)
+          : []
+        if (remainingSubTabs.length > 0) {
           sendResponse({ cleared: false })
           return
         }

@@ -330,7 +330,29 @@ describe('Background Service Worker (src/background/index.js)', () => {
     expect(sendKeep).toHaveBeenCalledWith({ cleared: false })
     expect(chrome.storage.local.remove).not.toHaveBeenCalled()
 
-    // Case 2: 0 subscriptions tabs remain -> clear filter
+    // Case 2: Only the sender tab still transiently reports /feed/subscriptions (SPA URL race) -> clear filter
+    chrome.tabs.query.mockImplementation((_q, cb) =>
+      cb([
+        {
+          id: 41,
+          url: 'https://www.youtube.com/feed/subscriptions',
+        },
+      ])
+    )
+    const sendRaceClear = vi.fn()
+    onMessageHandler(
+      { action: 'CLEAR_FEED_FILTER_IF_NO_SUBSCRIPTIONS_TAB', userId: 'GAIA_1' },
+      { tab: { id: 41 } },
+      sendRaceClear
+    )
+    await vi.waitFor(() => expect(sendRaceClear).toHaveBeenCalled())
+    expect(sendRaceClear).toHaveBeenCalledWith({ cleared: true })
+    expect(chrome.storage.local.remove).toHaveBeenCalledWith(
+      'GAIA_1_zen_feed_filter'
+    )
+
+    // Case 3: 0 subscriptions tabs remain -> clear filter
+    chrome.storage.local.remove.mockClear()
     chrome.tabs.query.mockImplementation((_q, cb) => cb([]))
     const sendClear = vi.fn()
     onMessageHandler(
