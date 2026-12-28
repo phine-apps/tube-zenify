@@ -319,10 +319,11 @@ export async function resolveYoutubeCredentials() {
       const cached = await chrome.storage.local.get('yt_credentials')
       const cachedCreds = cached?.yt_credentials
       const cachedApiKey = sanitizeApiKey(cachedCreds?.apiKey)
-      const isSameAccount =
-        !currentGaiaId ||
-        !cachedCreds?.gaiaId ||
+      const isSameAccount = Boolean(
+        currentGaiaId &&
+        cachedCreds?.gaiaId &&
         cachedCreds.gaiaId === currentGaiaId
+      )
       if (cachedCreds && cachedApiKey && cachedCreds.context && isSameAccount) {
         apiKey = cachedApiKey
         context = cachedCreds.context

@@ -39,6 +39,50 @@ function folderContainsId(nodes, folderId, targetId) {
   return folder ? hasDescendant(folder.children) : false
 }
 
+function appendMissingItemsToUncategorized(structure, itemsMap, itemType) {
+  const baseRoot = Array.isArray(structure?.root) ? structure.root : []
+  const baseUncat = Array.isArray(structure?.uncategorized)
+    ? structure.uncategorized
+    : []
+  const itemKeys = Object.keys(itemsMap || {})
+  if (itemKeys.length === 0) {
+    return { root: baseRoot, uncategorized: baseUncat }
+  }
+
+  const existingIds = new Set()
+  const traverse = (nodes) => {
+    if (!Array.isArray(nodes)) return
+    for (const node of nodes) {
+      if (typeof node === 'string') {
+        existingIds.add(node)
+      } else if (node && typeof node === 'object') {
+        if (node.type === 'folder') {
+          traverse(node.children)
+        } else if (node.id) {
+          existingIds.add(node.id)
+        }
+      }
+    }
+  }
+  traverse(baseRoot)
+  traverse(baseUncat)
+
+  const missing = []
+  for (const id of itemKeys) {
+    if (!existingIds.has(id)) {
+      missing.push({ id, type: itemType })
+    }
+  }
+
+  if (missing.length === 0) {
+    return { root: baseRoot, uncategorized: baseUncat }
+  }
+  return {
+    root: baseRoot,
+    uncategorized: [...baseUncat, ...missing],
+  }
+}
+
 const getFallbackUserId = () => {
   const storedId = localStorage.getItem('tubezenify_local_user_id')
   if (storedId) {
@@ -910,16 +954,28 @@ export const ZenProvider = ({ children }) => {
           Object.prototype.hasOwnProperty.call(parsed, 'playlists') &&
           parsed.playlists !== undefined
         if (hasV2Channels || hasV2Playlists) {
+          let nextChannelsStruct = null
+          let nextPlaylistsStruct = null
           let totalSize = 0
           if (hasV2Channels) {
             validateFolderStructure(parsed.channels)
-            totalSize += Storage.calculateSize(parsed.channels)
+            nextChannelsStruct = appendMissingItemsToUncategorized(
+              parsed.channels,
+              channels,
+              'channel'
+            )
+            totalSize += Storage.calculateSize(nextChannelsStruct)
           } else {
             totalSize += Storage.calculateSize(channelStructure)
           }
           if (hasV2Playlists) {
             validateFolderStructure(parsed.playlists)
-            totalSize += Storage.calculateSize(parsed.playlists)
+            nextPlaylistsStruct = appendMissingItemsToUncategorized(
+              parsed.playlists,
+              playlists,
+              'playlist'
+            )
+            totalSize += Storage.calculateSize(nextPlaylistsStruct)
           } else {
             totalSize += Storage.calculateSize(playlistStructure)
           }
@@ -935,21 +991,15 @@ export const ZenProvider = ({ children }) => {
                 'Importing will overwrite your current folder structure. Continue?'
             )
           ) {
-            if (hasV2Channels) {
-              setChannelStructure({
-                root: parsed.channels.root,
-                uncategorized: parsed.channels.uncategorized || [],
-              })
+            if (nextChannelsStruct) {
+              setChannelStructure(nextChannelsStruct)
               setAutoSavePaused((prev) => ({ ...prev, channels: false }))
               if (activeFeedFolderId) {
                 clearFeedFilter()
               }
             }
-            if (hasV2Playlists) {
-              setPlaylistStructure({
-                root: parsed.playlists.root,
-                uncategorized: parsed.playlists.uncategorized || [],
-              })
+            if (nextPlaylistsStruct) {
+              setPlaylistStructure(nextPlaylistsStruct)
               setAutoSavePaused((prev) => ({ ...prev, playlists: false }))
             }
             setSelectedFolderId(null)
@@ -962,8 +1012,13 @@ export const ZenProvider = ({ children }) => {
 
         // Legacy v1 format: { root, uncategorized } (channels only)
         validateFolderStructure(parsed)
+        const nextV1ChannelsStruct = appendMissingItemsToUncategorized(
+          parsed,
+          channels,
+          'channel'
+        )
         if (
-          Storage.calculateSize(parsed) +
+          Storage.calculateSize(nextV1ChannelsStruct) +
             Storage.calculateSize(playlistStructure) >
           SYNC_LIMIT
         ) {
@@ -977,10 +1032,7 @@ export const ZenProvider = ({ children }) => {
               'Importing will overwrite your current folder structure. Continue?'
           )
         ) {
-          setChannelStructure({
-            root: parsed.root,
-            uncategorized: parsed.uncategorized || [],
-          })
+          setChannelStructure(nextV1ChannelsStruct)
           setAutoSavePaused((prev) => ({ ...prev, channels: false }))
           setSelectedFolderId(null)
           if (activeFeedFolderId) {
@@ -996,7 +1048,14 @@ export const ZenProvider = ({ children }) => {
         )
       }
     },
-    [channelStructure, playlistStructure, activeFeedFolderId, clearFeedFilter]
+    [
+      channels,
+      playlists,
+      channelStructure,
+      playlistStructure,
+      activeFeedFolderId,
+      clearFeedFilter,
+    ]
   )
 
   const filteredStructure = useMemo(

@@ -524,5 +524,35 @@ describe('Content Script Scraper', () => {
         window.history.pushState({}, '', '/')
       }
     })
+
+    it('does not reuse cached credentials on /watch when currentGaiaId is null (logged out)', async () => {
+      const { resolveYoutubeCredentials } = await import('../src/content/index')
+      chrome.storage.local.get.mockReset()
+      document.body.innerHTML = `
+        <script>
+          ytcfg.set({"INNERTUBE_API_KEY":"LOGGED_OUT_KEY","INNERTUBE_CLIENT_VERSION":"2.9","INNERTUBE_CONTEXT":{"client":{"clientName":"WEB"}}});
+        </script>
+      `
+      chrome.storage.local.get.mockResolvedValue({
+        yt_credentials: {
+          apiKey: 'STALE_LOGGED_IN_KEY',
+          context: {
+            client: { clientName: 'WEB' },
+            user: { onBehalfOfUser: 'GAIA_PREV' },
+          },
+          clientVersion: '2.1',
+          gaiaId: 'GAIA_PREV',
+        },
+      })
+
+      try {
+        window.history.pushState({}, '', '/watch?v=loggedout')
+        const creds = await resolveYoutubeCredentials()
+        expect(creds.apiKey).toBe('LOGGED_OUT_KEY')
+        expect(creds.context?.user?.onBehalfOfUser).toBeUndefined()
+      } finally {
+        window.history.pushState({}, '', '/')
+      }
+    })
   })
 })
