@@ -45,8 +45,10 @@ const Modal = ({
 
   const handleConfirm = () => {
     if (value.trim()) {
-      onConfirm(value.trim())
-      onClose()
+      const result = onConfirm(value.trim())
+      if (result !== false) {
+        onClose()
+      }
     }
   }
 

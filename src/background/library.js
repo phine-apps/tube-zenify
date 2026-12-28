@@ -211,19 +211,8 @@ export const findChannelsAndContinuation = (
       id = item.navigationEndpoint.browseEndpoint.browseId
     }
 
-    let title = item.title?.simpleText || item.title?.runs?.[0]?.text
-    if (!title && item.formattedTitle) {
-      title =
-        item.formattedTitle.simpleText || item.formattedTitle.runs?.[0]?.text
-    }
-
-    let icon = null
-    if (item.thumbnail?.thumbnails?.length > 0) {
-      let url =
-        item.thumbnail.thumbnails[item.thumbnail.thumbnails.length - 1].url
-      if (url && url.startsWith('//')) url = 'https:' + url
-      icon = url
-    }
+    const title = extractText(item.title) || extractText(item.formattedTitle)
+    const icon = extractThumbnailUrl(item.thumbnail)
 
     // --- Improved Status Detection ---
     let isLive = false

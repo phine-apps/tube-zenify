@@ -101,7 +101,8 @@
         // Real channels start with 'UC' or '@'.
         if (!id.startsWith('UC') && !id.startsWith('@')) return
 
-        const icon = item.thumbnail?.thumbnails?.[0]?.url
+        const rawIcon = item.thumbnail?.thumbnails?.[0]?.url || ''
+        const icon = rawIcon.startsWith('//') ? `https:${rawIcon}` : rawIcon
 
         // 2. Icon Validation: System items often have no icon or invalid ones.
         if (!icon || !icon.startsWith('https://')) return

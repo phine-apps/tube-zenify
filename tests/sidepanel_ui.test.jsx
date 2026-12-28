@@ -483,4 +483,45 @@ describe('Sidepanel UI Integration', () => {
     fireEvent.keyDown(input, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(1)
   })
+
+  it('keeps Modal open when onConfirm returns false (validation error)', async () => {
+    const { default: Modal } = await import('../src/sidepanel/components/Modal')
+    const onClose = vi.fn()
+    const onConfirm = vi.fn().mockReturnValue(false)
+
+    const { getByPlaceholderText, getByText } = render(
+      <Modal
+        isOpen={true}
+        onClose={onClose}
+        onConfirm={onConfirm}
+        title="New Folder"
+        placeholder="Enter folder name..."
+        confirmLabel="Create"
+      />
+    )
+
+    fireEvent.change(getByPlaceholderText('Enter folder name...'), {
+      target: { value: 'Duplicate' },
+    })
+    fireEvent.click(getByText('Create'))
+
+    expect(onConfirm).toHaveBeenCalledWith('Duplicate')
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('hides Uncategorized header when uncategorized only contains unsubscribed IDs', async () => {
+    Storage.getFolders.mockResolvedValue({
+      root: [],
+      uncategorized: [{ id: 'UC_UNSUBSCRIBED_GHOST', type: 'channel' }],
+    })
+    Storage.getChannels.mockResolvedValue({})
+
+    const { queryByText } = render(<App />)
+
+    await waitFor(() => {
+      expect(queryByText('statusLoading')).not.toBeInTheDocument()
+    })
+
+    expect(queryByText('folderUncategorized')).not.toBeInTheDocument()
+  })
 })

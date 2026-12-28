@@ -505,13 +505,13 @@ export const useFolderStructure = (
   const createFolder = useCallback(
     (name) => {
       const trimmed = typeof name === 'string' ? name.trim() : ''
-      if (!trimmed) return
+      if (!trimmed) return false
       if (trimmed.length > 200) {
         alert(
           chrome.i18n.getMessage('errorFolderNameTooLong') ||
             'Folder name is too long (max 200 characters).'
         )
-        return
+        return false
       }
 
       const findFolder = (nodes) => {
@@ -545,7 +545,7 @@ export const useFolderStructure = (
           chrome.i18n.getMessage('errorDuplicateFolder') ||
             'A folder with this name already exists.'
         )
-        return
+        return false
       }
 
       setFolderStructure((prev) => {
@@ -600,6 +600,8 @@ export const useFolderStructure = (
           }
         }
       })
+
+      return true
     },
     [setFolderStructure, folderStructure, selectedFolderId]
   )

@@ -432,15 +432,13 @@ const MainLayout = () => {
 
 function App() {
   return (
-    <React.StrictMode>
-      <ZenProvider>
-        <ErrorBoundary>
-          <DndProvider backend={HTML5Backend}>
-            <MainLayout />
-          </DndProvider>
-        </ErrorBoundary>
-      </ZenProvider>
-    </React.StrictMode>
+    <ZenProvider>
+      <ErrorBoundary>
+        <DndProvider backend={HTML5Backend}>
+          <MainLayout />
+        </DndProvider>
+      </ErrorBoundary>
+    </ZenProvider>
   )
 }
 

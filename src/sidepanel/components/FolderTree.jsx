@@ -117,9 +117,9 @@ const FolderTree = () => {
     }))
   }
 
-  const isEmpty =
-    folderStructure.root.length === 0 &&
-    folderStructure.uncategorized.length === 0
+  const uncategorizedCount = visibleUncategorizedIds.length
+
+  const isEmpty = folderStructure.root.length === 0 && uncategorizedCount === 0
   const hasFilterActive =
     Boolean(searchTerm.trim()) ||
     (activeTab === 'channels' && statusFilter !== 'all')
@@ -131,10 +131,7 @@ const FolderTree = () => {
       : chrome.i18n.getMessage('noSearchResults') ||
         'No matching channels found.'
 
-  const uncategorizedCount = visibleUncategorizedIds.length
-
-  const hasAnyItems =
-    folderStructure.root.length > 0 || folderStructure.uncategorized.length > 0
+  const hasAnyItems = folderStructure.root.length > 0 || uncategorizedCount > 0
 
   const activeFeedFolder = useMemo(() => {
     if (activeTab !== 'channels' || !activeFeedFolderId) return null
@@ -294,7 +291,7 @@ const FolderTree = () => {
 
       {/* Uncategorized / Inbox Section */}
       <div className="mt-2">
-        {folderStructure.uncategorized.length > 0 && (
+        {uncategorizedCount > 0 && (
           <div className="animate-fade-in">
             <div
               className="sticky top-0 z-10 bg-zen-bg/95 backdrop-blur-sm flex items-center gap-2 px-3 py-2 mb-2 text-zen-muted font-bold text-[11px] uppercase tracking-widest cursor-pointer hover:text-zen-accent group transition-colors border-b border-zen-border"

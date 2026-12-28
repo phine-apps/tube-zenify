@@ -291,4 +291,45 @@ describe('MAIN World Script (src/content/main-world.js)', () => {
       },
     ])
   })
+
+  it('normalizes protocol-relative channel icon URLs to https', async () => {
+    const guide = document.createElement('ytd-guide-renderer')
+    guide.data = {
+      items: [
+        {
+          guideSubscriptionsSectionRenderer: {
+            items: [
+              {
+                guideEntryRenderer: {
+                  navigationEndpoint: {
+                    browseEndpoint: { browseId: 'UC_PROTO_REL' },
+                  },
+                  formattedTitle: { simpleText: 'Proto Rel Channel' },
+                  thumbnail: {
+                    thumbnails: [{ url: '//yt3.ggpht.com/avatar.jpg' }],
+                  },
+                },
+              },
+            ],
+          },
+        },
+      ],
+    }
+    document.body.appendChild(guide)
+
+    const result = await requestMainWorld(
+      'TUBE_ZENIFY_REQUEST_GUIDE_DATA',
+      'TUBE_ZENIFY_RESPONSE_GUIDE_DATA'
+    )
+
+    expect(result).toEqual([
+      {
+        id: 'UC_PROTO_REL',
+        name: 'Proto Rel Channel',
+        icon: 'https://yt3.ggpht.com/avatar.jpg',
+        isLive: false,
+        hasNewContent: false,
+      },
+    ])
+  })
 })

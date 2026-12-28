@@ -52,7 +52,7 @@ export function scrapeChannels() {
     if (!anchor || !titleSpan) return
 
     const href = anchor.getAttribute('href')
-    if (!href || !/^\/(channel\/|c\/|user\/|@)/.test(href)) return
+    if (!href || !/^\/(channel\/|@)/.test(href)) return
     if (href.includes('/feed/') || href.includes('/playlist')) return
 
     const cleanPath = href.split(/[?#]/)[0]
@@ -297,18 +297,20 @@ export async function resolveYoutubeCredentials() {
   const isWatchPage = window.location.pathname.startsWith('/watch')
   if (apiKey && Object.keys(context).length > 0 && !isWatchPage) {
     // Never persist SAPISID session cookies to disk (chrome.storage.local)
-    chrome.storage.local.set({
-      yt_credentials: {
-        apiKey,
-        context,
-        clientVersion,
-        sessionIndex,
-        delegatedSessionId,
-        visitorData,
-        gaiaId: currentGaiaId,
-        timestamp: Date.now(),
-      },
-    })
+    Promise.resolve(
+      chrome.storage.local.set({
+        yt_credentials: {
+          apiKey,
+          context,
+          clientVersion,
+          sessionIndex,
+          delegatedSessionId,
+          visitorData,
+          gaiaId: currentGaiaId,
+          timestamp: Date.now(),
+        },
+      })
+    ).catch(() => {})
   }
 
   // If on Watch page, prefer cached credentials (which are likely from Home/Browse)
