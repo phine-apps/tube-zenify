@@ -59,10 +59,6 @@
     "message": "Import Settings",
     "description": "Menu item to import settings"
   },
-  "statusSideBarNotDetected": {
-    "message": "YouTube data not detected.",
-    "description": "Status message when YouTube data is not found"
-  },
   "statusConnectionFailed": {
     "message": "Connection failed",
     "description": "Status message when extension cannot connect to tab"
@@ -70,10 +66,6 @@
   "statusOpeningYouTube": {
     "message": "Opening YouTube to fetch channels...",
     "description": "Status message while waiting for YouTube tab"
-  },
-  "statusNoChannelsFound": {
-    "message": "Connected, but no channels found on page.",
-    "description": "Status message when no channels are scraped"
   },
   "statusLoginRequired": {
     "message": "Login to YouTube required.",
@@ -90,18 +82,6 @@
   "statusConnectionFailedDetail": {
     "message": "Connection failed. Please check if YouTube is open.",
     "description": "Detailed error message when connection fails"
-  },
-  "statusNotYouTube": {
-    "message": "Not a YouTube tab or page not loaded.",
-    "description": "Status message when current tab is not YouTube"
-  },
-  "errorConnection": {
-    "message": "TubeZenify Connection Error:",
-    "description": "Header for connection errors"
-  },
-  "statusAllCaughtUp": {
-    "message": "All caught up!",
-    "description": "Message shown when all channels are categorized"
   },
   "renameFolder": {
     "message": "Rename",
@@ -147,14 +127,6 @@
     "message": "Failed to load folders",
     "description": "Error message when folder loading fails"
   },
-  "errorSaveFolders": {
-    "message": "Failed to save folders",
-    "description": "Error message when folder saving fails"
-  },
-  "errorTabClosed": {
-    "message": "YouTube tab was closed. Please reload from the gear icon.",
-    "description": "Error message when the YouTube tab is closed during connection"
-  },
   "badgeNewContent": {
     "message": "New content",
     "description": "Label for channels with new content"
@@ -172,12 +144,18 @@
     "description": "Label for dismiss/close button"
   },
   "storageUsageInfo": {
-    "message": "Storage usage: $PERCENTAGE$% ($SIZE$ / $LIMIT$). Consider reducing folders or channels.",
+    "message": "Storage usage: $PERCENTAGE$% ($SIZE$ / $LIMIT$). Consider reducing folders, channels, or playlists.",
     "description": "Info message about storage usage",
     "placeholders": {
-      "PERCENTAGE": { "content": "$1" },
-      "SIZE": { "content": "$2" },
-      "LIMIT": { "content": "$3" }
+      "PERCENTAGE": {
+        "content": "$1"
+      },
+      "SIZE": {
+        "content": "$2"
+      },
+      "LIMIT": {
+        "content": "$3"
+      }
     }
   },
   "statusMigrating": {
@@ -187,10 +165,6 @@
   "statusLoading": {
     "message": "Loading your space...",
     "description": "Status message while initial data is loading"
-  },
-  "syncStatus": {
-    "message": "Sync Status",
-    "description": "Label for synchronization status"
   },
   "syncEnabled": {
     "message": "Cloud Sync Active",
@@ -393,5 +367,3 @@
     "description": "Aria label for the Subscriptions feed folder filter bar"
   }
 }
-
-

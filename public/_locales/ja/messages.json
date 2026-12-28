@@ -21,7 +21,7 @@
     "message": "その名前のフォルダは既に存在します。"
   },
   "confirmDeleteFolder": {
-    "message": "このフォルダを削除しますか？ 中身は「未分類」に移動されます。"
+    "message": "このフォルダを削除しますか？ チャンネルは「未分類」に移動されます。"
   },
   "confirmImportSwaps": {
     "message": "インポートすると現在のフォルダ構成が上書きされます。よろしいですか？"
@@ -44,17 +44,11 @@
   "menuImport": {
     "message": "設定をインポート"
   },
-  "statusSideBarNotDetected": {
-    "message": "YouTubeのデータにアクセスできません。"
-  },
   "statusConnectionFailed": {
     "message": "接続に失敗しました"
   },
   "statusOpeningYouTube": {
     "message": "チャンネル取得のためYouTubeを開いています..."
-  },
-  "statusNoChannelsFound": {
-    "message": "接続しましたが、チャンネルが見つかりませんでした。"
   },
   "statusLoginRequired": {
     "message": "YouTubeへのログインが必要です。"
@@ -67,15 +61,6 @@
   },
   "statusConnectionFailedDetail": {
     "message": "接続に失敗しました。YouTubeが開いているか確認してください。"
-  },
-  "statusNotYouTube": {
-    "message": "YouTubeタブではない、またはページが読み込まれていません。"
-  },
-  "errorConnection": {
-    "message": "TubeZenify 接続エラー:"
-  },
-  "statusAllCaughtUp": {
-    "message": "すべて完了しました！"
   },
   "renameFolder": {
     "message": "名前を変更"
@@ -110,12 +95,6 @@
   "errorLoadFolders": {
     "message": "フォルダの読み込みに失敗しました"
   },
-  "errorSaveFolders": {
-    "message": "フォルダの保存に失敗しました"
-  },
-  "errorTabClosed": {
-    "message": "YouTubeのタブが閉じられました。歯車アイコンから再読み込みしてください。"
-  },
   "badgeNewContent": {
     "message": "新しいコンテンツ"
   },
@@ -129,11 +108,17 @@
     "message": "閉じる"
   },
   "storageUsageInfo": {
-    "message": "ストレージ使用量: $PERCENTAGE$% ($SIZE$ / $LIMIT$)。フォルダやチャンネルを減らすことを検討してください。",
+    "message": "ストレージ使用量: $PERCENTAGE$% ($SIZE$ / $LIMIT$)。フォルダやチャンネル・再生リストを減らすことを検討してください。",
     "placeholders": {
-      "PERCENTAGE": { "content": "$1" },
-      "SIZE": { "content": "$2" },
-      "LIMIT": { "content": "$3" }
+      "PERCENTAGE": {
+        "content": "$1"
+      },
+      "SIZE": {
+        "content": "$2"
+      },
+      "LIMIT": {
+        "content": "$3"
+      }
     }
   },
   "statusMigrating": {
@@ -141,9 +126,6 @@
   },
   "statusLoading": {
     "message": "スペースを読み込んでいます..."
-  },
-  "syncStatus": {
-    "message": "同期ステータス"
   },
   "syncEnabled": {
     "message": "クラウド同期 有効"
@@ -203,7 +185,7 @@
     "message": "該当する再生リストが見つかりませんでした。"
   },
   "confirmDeletePlaylistFolder": {
-    "message": "このフォルダを削除しますか？ 中身は「未分類」に移動されます。"
+    "message": "このフォルダを削除しますか？ 再生リストは「未分類」に移動されます。"
   },
   "noPlaylistsFound": {
     "message": "作成・保存済みの再生リストが見つかりませんでした。（「後で見る」や「高く評価した動画」は上部のクイックアクセスから開けます）"
@@ -296,5 +278,3 @@
     "message": "TubeZenify フォルダフィルター"
   }
 }
-
-

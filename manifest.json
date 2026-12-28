@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "TubeZenify",
+  "name": "__MSG_extensionName__",
   "version": "1.0.0",
   "author": "phine-apps",
   "default_locale": "en",

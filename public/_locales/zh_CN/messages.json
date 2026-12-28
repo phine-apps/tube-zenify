@@ -59,10 +59,6 @@
     "message": "导入设置",
     "description": "Menu item to import settings"
   },
-  "statusSideBarNotDetected": {
-    "message": "无法访问 YouTube 数据。",
-    "description": "Status message when YouTube data is not found"
-  },
   "statusConnectionFailed": {
     "message": "连接失败",
     "description": "Status message when extension cannot connect to tab"
@@ -70,22 +66,6 @@
   "statusOpeningYouTube": {
     "message": "正在打开 YouTube 以获取频道...",
     "description": "Status message while waiting for YouTube tab"
-  },
-  "statusNoChannelsFound": {
-    "message": "已连接，但页面上未找到频道。",
-    "description": "Status message when no channels are scraped"
-  },
-  "statusNotYouTube": {
-    "message": "不是 YouTube 标签页或页面未加载。",
-    "description": "Status message when current tab is not YouTube"
-  },
-  "errorConnection": {
-    "message": "TubeZenify 连接错误：",
-    "description": "Header for connection errors"
-  },
-  "statusAllCaughtUp": {
-    "message": "全部处理完毕！",
-    "description": "Message shown when all channels are categorized"
   },
   "renameFolder": {
     "message": "重命名",
@@ -131,14 +111,6 @@
     "message": "加载文件夹失败",
     "description": "Error message when folder loading fails"
   },
-  "errorSaveFolders": {
-    "message": "保存文件夹失败",
-    "description": "Error message when folder saving fails"
-  },
-  "errorTabClosed": {
-    "message": "YouTube 标签页已关闭。请通过齿轮图标重新加载。",
-    "description": "Error message when the YouTube tab is closed during connection"
-  },
   "badgeNewContent": {
     "message": "新内容",
     "description": "Label for channels with new content"
@@ -156,12 +128,18 @@
     "description": "Label for dismiss/close button"
   },
   "storageUsageInfo": {
-    "message": "存储使用量：$PERCENTAGE$% ($SIZE$ / $LIMIT$)。请考虑减少文件夹或频道。",
+    "message": "存储使用量：$PERCENTAGE$% ($SIZE$ / $LIMIT$)。请考虑减少文件夹、频道或播放列表。",
     "description": "Info message about storage usage",
     "placeholders": {
-      "PERCENTAGE": { "content": "$1" },
-      "SIZE": { "content": "$2" },
-      "LIMIT": { "content": "$3" }
+      "PERCENTAGE": {
+        "content": "$1"
+      },
+      "SIZE": {
+        "content": "$2"
+      },
+      "LIMIT": {
+        "content": "$3"
+      }
     }
   },
   "statusMigrating": {
@@ -187,9 +165,6 @@
   "statusConnectionFailedDetail": {
     "message": "连接失败。请检查 YouTube 是否已打开。",
     "description": "Detailed error message when connection fails"
-  },
-  "syncStatus": {
-    "message": "同步状态"
   },
   "syncEnabled": {
     "message": "云同步 已开启"
@@ -327,7 +302,7 @@
     "message": "加载更多"
   },
   "feedFilterLoading": {
-    "message": "正在筛选订阅视频..."
+    "message": "正在扫描订阅视频..."
   },
   "actionOpenExtension": {
     "message": "打开 TubeZenify"
@@ -342,4 +317,3 @@
     "message": "TubeZenify 文件夹筛选器"
   }
 }
-
