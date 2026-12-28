@@ -16,7 +16,7 @@ TubeZenify is a Chrome Extension that brings a "Zen" Chrome Side Panel to YouTub
 
 - **`sidePanel`**: Required to display the custom folder interface within the browser's side panel.
 - **`storage`**: Necessary to store your folder structure and extension settings.
-- **`*://*.youtube.com/*`**: Used to integrate seamlessly with YouTube, allowing the extension to detect navigation and enhance the user interface on YouTube pages only.
+- **`*://*.youtube.com/*` (Host Permission)**: Used to integrate seamlessly with YouTube, allowing the extension to detect navigation and enhance the user interface on YouTube pages only.
 
 ## Data Sync & Security
 
@@ -33,7 +33,8 @@ TubeZenify leverages your browser's built-in sync capabilities (`chrome.storage.
 ### ⚠️ What Does Not Sync Automatically
 
 - **Different Accounts**: Data does not sync between different Google accounts.
-- **Channel & Playlist Metadata**: Channel names, icons, and playlist metadata are cached locally (`chrome.storage.local`) on each device to ensure speed and privacy. They are re-fetched when you open YouTube on that device.
+- **Channel & Playlist Metadata & Active Feed Filter**: Channel names, icons, playlist metadata, and the currently active Subscriptions feed folder filter are stored locally (`chrome.storage.local`) on each device to ensure speed and privacy. Metadata is re-fetched when you open YouTube on that device.
+- **UI Preferences**: Active tab, sort order, and channel link target (`Home` vs. `Videos`) are stored per device in `localStorage`.
 
 ### 🛡️ Security & Privacy
 
@@ -88,4 +89,4 @@ This project is built with React + Vite.
 
 ## License
 
-This project is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0) - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`) - see the [LICENSE](LICENSE) file for details.

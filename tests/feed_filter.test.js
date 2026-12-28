@@ -1216,4 +1216,41 @@ describe('Subscriptions Feed Filter', () => {
       fid: 'f2',
     })
   })
+
+  it('renders non-clickable span instead of href="#" when both channelId and channelUrl are missing', () => {
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML =
+      '<ytd-browse page-subtype="subscriptions"><ytd-rich-grid-renderer></ytd-rich-grid-renderer></ytd-browse>'
+
+    const bar = renderFeedFilterBar({
+      doc: document,
+      folders: [{ id: 'f1', label: 'Tech', color: 'blue', icon: '' }],
+      activeFolderId: 'f1',
+      stats: { total: 1, visible: 1, hidden: 0 },
+    })
+
+    renderFilteredFeedGrid({
+      doc: document,
+      bar,
+      activeFolderId: 'f1',
+      videos: [
+        {
+          videoId: 'v_no_ch',
+          title: 'Orphan Channel Video',
+          url: '/watch?v=v_no_ch',
+          channelId: '',
+          channelName: 'Unknown Creator',
+          channelUrl: '',
+          channelAvatar: 'https://yt3.ggpht.com/avatar.jpg',
+        },
+      ],
+    })
+
+    const channelEl = document.querySelector('.tz-channel-name')
+    const avatarEl = document.querySelector('.tz-avatar-link')
+    expect(channelEl?.tagName).toBe('SPAN')
+    expect(channelEl?.getAttribute('href')).toBeNull()
+    expect(avatarEl?.tagName).toBe('SPAN')
+    expect(avatarEl?.getAttribute('href')).toBeNull()
+  })
 })

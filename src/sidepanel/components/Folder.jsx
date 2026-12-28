@@ -353,8 +353,7 @@ const Folder = ({ folder }) => {
               <button
                 className="p-1 hover:bg-zen-accent/10 text-gray-300 hover:text-zen-accent rounded transition-all"
                 title={
-                  chrome.i18n.getMessage('customizeFolder') ||
-                  'Customize Color / Icon'
+                  chrome.i18n.getMessage('customizeFolder') || 'Color & Icon'
                 }
                 onClick={(e) => {
                   e.stopPropagation()

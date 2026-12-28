@@ -1245,7 +1245,7 @@ function createVideoCardElement(doc, video, channelsMap = {}) {
     ? video.channelId.startsWith('@')
       ? `/@${encodeURIComponent(video.channelId.slice(1))}`
       : `/channel/${encodeURIComponent(video.channelId)}`
-    : '#'
+    : ''
   const safeChannelUrl = sanitizeFeedHref(video.channelUrl, defaultChannelUrl)
 
   const thumbLink = doc.createElement('a')
@@ -1284,9 +1284,9 @@ function createVideoCardElement(doc, video, channelsMap = {}) {
     normalizeHttpsUrl(fallbackMeta?.icon) ||
     ''
   if (avatarUrl) {
-    const avatarLink = doc.createElement('a')
+    const avatarLink = doc.createElement(safeChannelUrl ? 'a' : 'span')
     avatarLink.className = 'tz-avatar-link'
-    avatarLink.href = safeChannelUrl
+    if (safeChannelUrl) avatarLink.href = safeChannelUrl
     const avatarImg = doc.createElement('img')
     avatarImg.className = 'tz-avatar-img'
     avatarImg.src = avatarUrl
@@ -1308,9 +1308,9 @@ function createVideoCardElement(doc, video, channelsMap = {}) {
 
   const displayChannel = video.channelName || fallbackMeta?.name || ''
   if (displayChannel) {
-    const channelLink = doc.createElement('a')
+    const channelLink = doc.createElement(safeChannelUrl ? 'a' : 'span')
     channelLink.className = 'tz-channel-name'
-    channelLink.href = safeChannelUrl
+    if (safeChannelUrl) channelLink.href = safeChannelUrl
     channelLink.textContent = displayChannel
     meta.appendChild(channelLink)
   }
@@ -1414,16 +1414,16 @@ export function renderFilteredFeedGrid({
         ? video.channelId.startsWith('@')
           ? `/@${encodeURIComponent(video.channelId.slice(1))}`
           : `/channel/${encodeURIComponent(video.channelId)}`
-        : '#'
+        : ''
       const safeChannelUrl = sanitizeFeedHref(
         video.channelUrl,
         defaultChannelUrl
       )
       const body = card.querySelector('.tz-card-body')
       if (body && avatarUrl && !body.querySelector('.tz-avatar-link')) {
-        const avatarLink = doc.createElement('a')
+        const avatarLink = doc.createElement(safeChannelUrl ? 'a' : 'span')
         avatarLink.className = 'tz-avatar-link'
-        avatarLink.href = safeChannelUrl
+        if (safeChannelUrl) avatarLink.href = safeChannelUrl
         const avatarImg = doc.createElement('img')
         avatarImg.className = 'tz-avatar-img'
         avatarImg.src = avatarUrl
@@ -1435,9 +1435,9 @@ export function renderFilteredFeedGrid({
       const meta = card.querySelector('.tz-card-meta')
       const displayChannel = video.channelName || fallbackMeta?.name || ''
       if (meta && displayChannel && !meta.querySelector('.tz-channel-name')) {
-        const channelLink = doc.createElement('a')
+        const channelLink = doc.createElement(safeChannelUrl ? 'a' : 'span')
         channelLink.className = 'tz-channel-name'
-        channelLink.href = safeChannelUrl
+        if (safeChannelUrl) channelLink.href = safeChannelUrl
         channelLink.textContent = displayChannel
         const statsEl = meta.querySelector('.tz-video-stats')
         if (statsEl) meta.insertBefore(channelLink, statsEl)
@@ -1518,7 +1518,10 @@ export function renderFeedFilterBar({
     bar.id = FILTER_BAR_ID
     bar.dataset.foldersKey = foldersKey
     bar.setAttribute('role', 'region')
-    bar.setAttribute('aria-label', 'TubeZenify Folder Filter')
+    bar.setAttribute(
+      'aria-label',
+      getMessage('feedFilterAriaLabel', 'TubeZenify Folder Filter')
+    )
     bar.textContent = ''
 
     const label = doc.createElement('span')

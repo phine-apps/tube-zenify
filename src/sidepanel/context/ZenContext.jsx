@@ -812,9 +812,17 @@ export const ZenProvider = ({ children }) => {
         )
         return
       }
-      chrome.tabs.update(activeTabObj?.id, { url: feedUrl })
+      if (activeTabObj?.id !== undefined) {
+        await chrome.tabs.update(activeTabObj.id, { url: feedUrl })
+      } else {
+        await chrome.tabs.create({ url: feedUrl })
+      }
     } catch (_e) {
-      chrome.tabs.update(undefined, { url: feedUrl })
+      try {
+        await chrome.tabs.create({ url: feedUrl })
+      } catch (_err) {
+        // Ignore tab creation error
+      }
     }
   }, [])
 
@@ -953,7 +961,7 @@ export const ZenProvider = ({ children }) => {
       } catch (e) {
         console.error('Import failed', e)
         alert(
-          (chrome.i18n.getMessage('importFailed') || 'Import failed: ') +
+          (chrome.i18n.getMessage('importFailed') || 'Failed to import: ') +
             e.message
         )
       }

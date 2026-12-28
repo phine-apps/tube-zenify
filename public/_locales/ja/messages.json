@@ -114,7 +114,7 @@
     "message": "フォルダの保存に失敗しました"
   },
   "errorTabClosed": {
-    "message": "YouTubeのタブが閉じられました。歯車アイコンからリロードしてください。"
+    "message": "YouTubeのタブが閉じられました。歯車アイコンから再読み込みしてください。"
   },
   "badgeNewContent": {
     "message": "新しいコンテンツ"
@@ -194,7 +194,7 @@
     "message": "履歴"
   },
   "quickAllPlaylists": {
-    "message": "すべて表示"
+    "message": "すべての再生リスト"
   },
   "searchPlaylistsPlaceholder": {
     "message": "再生リストを検索..."
@@ -282,6 +282,18 @@
   },
   "feedFilterLoading": {
     "message": "登録チャンネルの動画を検索中..."
+  },
+  "actionOpenExtension": {
+    "message": "TubeZenify を開く"
+  },
+  "errorFolderNameTooLong": {
+    "message": "フォルダ名が長すぎます（最大200文字）。"
+  },
+  "actionClearSearch": {
+    "message": "検索をクリア"
+  },
+  "feedFilterAriaLabel": {
+    "message": "TubeZenify フォルダフィルター"
   }
 }
 
