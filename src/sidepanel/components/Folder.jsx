@@ -41,6 +41,32 @@ const Folder = ({ folder, depth = 0 }) => {
   const [showAppearancePicker, setShowAppearancePicker] = useState(false)
   const [editName, setEditName] = useState(folder.name)
   const inputRef = useRef(null)
+  const pickerRef = useRef(null)
+  const pickerToggleRef = useRef(null)
+
+  useEffect(() => {
+    if (!showAppearancePicker) return
+    const handleMouseDown = (e) => {
+      if (
+        pickerRef.current &&
+        !pickerRef.current.contains(e.target) &&
+        !pickerToggleRef.current?.contains(e.target)
+      ) {
+        setShowAppearancePicker(false)
+      }
+    }
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setShowAppearancePicker(false)
+      }
+    }
+    document.addEventListener('mousedown', handleMouseDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [showAppearancePicker])
 
   const colorConfig = FOLDER_COLORS[folder.color] || FOLDER_COLORS.amber
 
@@ -337,7 +363,7 @@ const Folder = ({ folder, depth = 0 }) => {
                   'p-1 rounded transition-all',
                   activeFeedFolderId === folder.id
                     ? 'bg-zen-accent/15 text-zen-accent opacity-100'
-                    : 'opacity-0 group-hover:opacity-100 text-gray-300 hover:text-zen-accent hover:bg-zen-accent/10'
+                    : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 text-gray-300 hover:text-zen-accent hover:bg-zen-accent/10'
                 )}
                 title={
                   chrome.i18n.getMessage('filterFolderFeed') ||
@@ -361,8 +387,10 @@ const Folder = ({ folder, depth = 0 }) => {
                 <ListFilter size={13} />
               </button>
             )}
-            <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className="flex items-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
               <button
+                ref={pickerToggleRef}
+                type="button"
                 className="p-1 hover:bg-zen-accent/10 text-gray-300 hover:text-zen-accent rounded transition-all"
                 title={
                   chrome.i18n.getMessage('customizeFolder') || 'Color & Icon'
@@ -375,6 +403,7 @@ const Folder = ({ folder, depth = 0 }) => {
                 <Palette size={12} />
               </button>
               <button
+                type="button"
                 className="p-1 hover:bg-zen-accent/10 text-gray-300 hover:text-zen-accent rounded transition-all"
                 title={chrome.i18n.getMessage('renameFolder') || 'Rename'}
                 onClick={(e) => {
@@ -387,6 +416,7 @@ const Folder = ({ folder, depth = 0 }) => {
                 <Edit2 size={12} />
               </button>
               <button
+                type="button"
                 className="p-1 hover:bg-red-50 dark:hover:bg-red-950/50 text-gray-300 hover:text-red-500 rounded transition-all"
                 title={chrome.i18n.getMessage('deleteFolder') || 'Delete'}
                 onClick={(e) => {
@@ -412,6 +442,7 @@ const Folder = ({ folder, depth = 0 }) => {
       {/* Inline Folder Appearance Picker */}
       {showAppearancePicker && (
         <div
+          ref={pickerRef}
           className="mt-1 mb-2 p-2.5 bg-zen-surface border border-zen-border rounded-xl shadow-md space-y-2 z-30"
           onClick={(e) => e.stopPropagation()}
         >

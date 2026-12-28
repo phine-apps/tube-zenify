@@ -546,4 +546,35 @@ describe('Sidepanel UI Integration', () => {
     alertSpy.mockRestore()
     readAsTextSpy.mockRestore()
   })
+
+  it('closes folder appearance picker on Escape and outside click, and exposes focus-within action visibility', async () => {
+    Storage.getFolders.mockResolvedValue({
+      root: [{ id: 'f_1', type: 'folder', name: 'Tech', children: [] }],
+      uncategorized: [],
+    })
+
+    const { getByTitle, queryByText } = render(<App />)
+    await waitFor(() => {
+      expect(queryByText('statusLoading')).not.toBeInTheDocument()
+    })
+
+    const customizeBtn = getByTitle('customizeFolder')
+    expect(customizeBtn.parentElement.className).toContain(
+      'group-focus-within:opacity-100'
+    )
+    const filterBtn = getByTitle('filterFolderFeed')
+    expect(filterBtn.className).toContain('group-focus-within:opacity-100')
+
+    // Open appearance picker, then close via Escape
+    fireEvent.click(customizeBtn)
+    expect(queryByText('customizeFolder')).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(queryByText('customizeFolder')).not.toBeInTheDocument()
+
+    // Re-open appearance picker, then close via outside mousedown
+    fireEvent.click(customizeBtn)
+    expect(queryByText('customizeFolder')).toBeInTheDocument()
+    fireEvent.mouseDown(document.body)
+    expect(queryByText('customizeFolder')).not.toBeInTheDocument()
+  })
 })
