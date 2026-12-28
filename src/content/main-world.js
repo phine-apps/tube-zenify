@@ -174,10 +174,28 @@
     return ''
   }
 
+  const FORBIDDEN_OBJECT_KEYS = new Set([
+    '__proto__',
+    'constructor',
+    'prototype',
+    'toString',
+    'valueOf',
+    'hasOwnProperty',
+    'isPrototypeOf',
+    'propertyIsEnumerable',
+    'toLocaleString',
+  ])
+
   function normalizePlaylistId(rawId) {
     if (!rawId || typeof rawId !== 'string') return ''
     const trimmed = rawId.startsWith('VL') ? rawId.slice(2) : rawId
-    if (!trimmed || SYSTEM_PLAYLIST_IDS.has(trimmed)) return ''
+    if (
+      !trimmed ||
+      SYSTEM_PLAYLIST_IDS.has(trimmed) ||
+      FORBIDDEN_OBJECT_KEYS.has(trimmed)
+    ) {
+      return ''
+    }
     if (
       trimmed.startsWith('FE') ||
       trimmed.startsWith('UC') ||

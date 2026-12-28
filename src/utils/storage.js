@@ -180,7 +180,8 @@ async function saveShardedFolders(
   folders,
   metaKeyName,
   v2KeyName,
-  peerMetaKeyName
+  peerMetaKeyName,
+  legacyKeyName
 ) {
   if (!userId) throw new Error('User ID required for storage access')
   if (!folders || typeof folders !== 'object' || Array.isArray(folders)) {
@@ -214,9 +215,14 @@ async function saveShardedFolders(
   storageObj[metaKey].size = size
   const warningThreshold = SYNC_LIMIT * 0.8
 
-  const keysToFetch = peerMetaKeyName
-    ? [metaKey, getScopedKey(userId, peerMetaKeyName)]
-    : [metaKey]
+  const legacyKey = legacyKeyName ? getScopedKey(userId, legacyKeyName) : null
+  const keysToFetch = [metaKey]
+  if (peerMetaKeyName) {
+    keysToFetch.push(getScopedKey(userId, peerMetaKeyName))
+  }
+  if (legacyKey) {
+    keysToFetch.push(legacyKey)
+  }
   const metaResult = await chrome.storage.sync.get(keysToFetch)
   const oldMeta = metaResult?.[metaKey]
   const peerMeta = peerMetaKeyName
@@ -236,15 +242,20 @@ async function saveShardedFolders(
   // Write new chunks + metadata FIRST so a quota/network error never deletes old data
   await chrome.storage.sync.set(storageObj)
 
+  const keysToRemove = []
   if (
     oldMeta &&
     isValidChunkCount(oldMeta.chunks) &&
     oldMeta.chunks > chunks.length
   ) {
-    const keysToRemove = []
     for (let i = chunks.length; i < oldMeta.chunks; i++) {
       keysToRemove.push(getScopedKey(userId, `${v2KeyName}_${i}`))
     }
+  }
+  if (legacyKey && metaResult?.[legacyKey] !== undefined) {
+    keysToRemove.push(legacyKey)
+  }
+  if (keysToRemove.length > 0) {
     await chrome.storage.sync.remove(keysToRemove)
   }
 
@@ -330,7 +341,8 @@ export const Storage = {
       folders,
       STORAGE_KEYS.FOLDERS_META,
       STORAGE_KEYS.FOLDERS_V2,
-      STORAGE_KEYS.PLAYLIST_FOLDERS_META
+      STORAGE_KEYS.PLAYLIST_FOLDERS_META,
+      STORAGE_KEYS.FOLDERS
     )
   },
 
@@ -346,7 +358,8 @@ export const Storage = {
       folders,
       STORAGE_KEYS.PLAYLIST_FOLDERS_META,
       STORAGE_KEYS.PLAYLIST_FOLDERS_V2,
-      STORAGE_KEYS.FOLDERS_META
+      STORAGE_KEYS.FOLDERS_META,
+      STORAGE_KEYS.PLAYLIST_FOLDERS
     )
   },
 

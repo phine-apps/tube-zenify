@@ -7,6 +7,7 @@ import {
   parseYtInitialData,
   sanitizeApiKey,
 } from './library.js'
+import { Storage } from '../utils/storage.js'
 
 function persistSessionSapisid(sapisid) {
   if (!sapisid || typeof sapisid !== 'string') return
@@ -96,13 +97,15 @@ async function fetchChannelsFromFeed(
     const response = await fetch(feedUrl, {
       credentials: 'include',
     })
-    const text = await response.text()
-    const data = parseYtInitialData(text)
+    if (response.ok) {
+      const text = await response.text()
+      const data = parseYtInitialData(text)
 
-    if (data) {
-      const result = findChannelsAndContinuation(data)
-      Object.assign(allChannels, result.channels)
-      continuationToken = result.continuation
+      if (data) {
+        const result = findChannelsAndContinuation(data)
+        Object.assign(allChannels, result.channels)
+        continuationToken = result.continuation
+      }
     }
 
     // Step 2: Follow Continuations (Pagination)
@@ -251,6 +254,27 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
       .catch((error) => {
         sendResponse({ error: error.message || 'Failed to fetch playlists' })
       })
+    return true
+  }
+
+  if (request.action === 'CLEAR_FEED_FILTER_IF_NO_SUBSCRIPTIONS_TAB') {
+    const uid = typeof request.userId === 'string' ? request.userId : ''
+    if (!uid) {
+      sendResponse({ cleared: false })
+      return false
+    }
+    chrome.tabs.query(
+      { url: '*://*.youtube.com/feed/subscriptions*' },
+      (tabs) => {
+        if (Array.isArray(tabs) && tabs.length > 0) {
+          sendResponse({ cleared: false })
+          return
+        }
+        Storage.saveFeedFilter(uid, null)
+          .then(() => sendResponse({ cleared: true }))
+          .catch(() => sendResponse({ cleared: false }))
+      }
+    )
     return true
   }
 

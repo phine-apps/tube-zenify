@@ -307,4 +307,41 @@ describe('Background Service Worker (src/background/index.js)', () => {
     expect(errorCalls).toHaveLength(1)
     expect(errorCalls[0][0].isLoginRequired).toBe(true)
   })
+
+  it('clears persisted feed filter only when no /feed/subscriptions tab remains open', async () => {
+    chrome.storage.local.remove = vi.fn().mockResolvedValue()
+
+    // Case 1: Another subscriptions tab is still open -> keep filter
+    chrome.tabs.query.mockImplementation((_q, cb) =>
+      cb([
+        {
+          id: 40,
+          url: 'https://www.youtube.com/feed/subscriptions',
+        },
+      ])
+    )
+    const sendKeep = vi.fn()
+    onMessageHandler(
+      { action: 'CLEAR_FEED_FILTER_IF_NO_SUBSCRIPTIONS_TAB', userId: 'GAIA_1' },
+      {},
+      sendKeep
+    )
+    await vi.waitFor(() => expect(sendKeep).toHaveBeenCalled())
+    expect(sendKeep).toHaveBeenCalledWith({ cleared: false })
+    expect(chrome.storage.local.remove).not.toHaveBeenCalled()
+
+    // Case 2: 0 subscriptions tabs remain -> clear filter
+    chrome.tabs.query.mockImplementation((_q, cb) => cb([]))
+    const sendClear = vi.fn()
+    onMessageHandler(
+      { action: 'CLEAR_FEED_FILTER_IF_NO_SUBSCRIPTIONS_TAB', userId: 'GAIA_1' },
+      {},
+      sendClear
+    )
+    await vi.waitFor(() => expect(sendClear).toHaveBeenCalled())
+    expect(sendClear).toHaveBeenCalledWith({ cleared: true })
+    expect(chrome.storage.local.remove).toHaveBeenCalledWith(
+      'GAIA_1_zen_feed_filter'
+    )
+  })
 })

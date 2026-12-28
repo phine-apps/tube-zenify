@@ -731,8 +731,10 @@ export const ZenProvider = ({ children }) => {
 
   const notifySubscriptionsTabs = useCallback((folderId, uid) => {
     if (!chrome?.tabs?.query) return
+    let dispatched = false
     const sendToTabs = (tabs) => {
-      if (!Array.isArray(tabs)) return
+      if (dispatched || !Array.isArray(tabs)) return
+      dispatched = true
       tabs.forEach((tab) => {
         if (tab?.id) {
           chrome.tabs.sendMessage(

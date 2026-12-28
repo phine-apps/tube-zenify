@@ -969,4 +969,182 @@ describe('Subscriptions Feed Filter', () => {
       expect.anything()
     )
   })
+
+  it('uses distinct empty-state message when no Load More button is available', () => {
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML =
+      '<ytd-browse page-subtype="subscriptions"><ytd-rich-grid-renderer></ytd-rich-grid-renderer></ytd-browse>'
+
+    const folders = [
+      {
+        id: 'f1',
+        label: 'EmptyFolder',
+        color: 'blue',
+        icon: '',
+        channelCount: 0,
+      },
+    ]
+
+    renderFeedFilterBar({
+      doc: document,
+      folders,
+      activeFolderId: 'f1',
+      stats: { total: 0, visible: 0, hidden: 0 },
+      isLoading: false,
+      hasMore: false,
+    })
+    const emptyNoMore = document.getElementById('tube-zenify-feed-empty-state')
+    expect(emptyNoMore?.textContent).not.toContain('Load more')
+    expect(emptyNoMore?.querySelector('.tz-empty-load-btn')).toBeNull()
+    expect(emptyNoMore?.querySelector('.tz-empty-clear-btn')).toBeTruthy()
+
+    renderFeedFilterBar({
+      doc: document,
+      folders,
+      activeFolderId: 'f1',
+      stats: { total: 20, visible: 0, hidden: 20 },
+      isLoading: false,
+      hasMore: true,
+      onLoadMore: vi.fn(),
+    })
+    const emptyWithMore = document.getElementById(
+      'tube-zenify-feed-empty-state'
+    )
+    expect(emptyWithMore?.querySelector('.tz-empty-load-btn')).toBeTruthy()
+  })
+
+  it('hydrates missing avatar and channel name on reused video cards when channelsMap updates', () => {
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML =
+      '<ytd-browse page-subtype="subscriptions"><ytd-rich-grid-renderer></ytd-rich-grid-renderer></ytd-browse>'
+
+    const bar = renderFeedFilterBar({
+      doc: document,
+      folders: [{ id: 'f1', label: 'Tech', color: 'blue', icon: '' }],
+      activeFolderId: 'f1',
+      stats: { total: 1, visible: 1, hidden: 0 },
+    })
+
+    const video = {
+      videoId: 'VID_HYDRATE',
+      title: 'Hydration Video',
+      url: '/watch?v=VID_HYDRATE',
+      channelId: 'UC_HYDRATE',
+      channelName: '',
+      channelUrl: '/channel/UC_HYDRATE',
+    }
+
+    renderFilteredFeedGrid({
+      doc: document,
+      bar,
+      activeFolderId: 'f1',
+      videos: [video],
+      channelsMap: {},
+    })
+    const cardRef = document.querySelector('.tz-video-card')
+    expect(cardRef.querySelector('.tz-avatar-link')).toBeNull()
+    expect(cardRef.querySelector('.tz-channel-name')).toBeNull()
+
+    renderFilteredFeedGrid({
+      doc: document,
+      bar,
+      activeFolderId: 'f1',
+      videos: [video],
+      channelsMap: {
+        UC_HYDRATE: {
+          id: 'UC_HYDRATE',
+          name: 'Hydrated Channel',
+          icon: 'https://yt3.ggpht.com/avatar.jpg',
+        },
+      },
+    })
+    expect(document.querySelector('.tz-video-card')).toBe(cardRef)
+    expect(cardRef.querySelector('.tz-avatar-img')?.getAttribute('src')).toBe(
+      'https://yt3.ggpht.com/avatar.jpg'
+    )
+    expect(cardRef.querySelector('.tz-channel-name')?.textContent).toBe(
+      'Hydrated Channel'
+    )
+  })
+
+  it('short-circuits feed crawling for an empty folder without calling fallback API', async () => {
+    const { Storage } = await import('../src/utils/storage')
+
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML =
+      '<ytd-browse page-subtype="subscriptions"><ytd-rich-grid-renderer></ytd-rich-grid-renderer></ytd-browse>'
+
+    chrome.runtime.id = 'test-ext-id'
+    chrome.storage.onChanged = {
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }
+    chrome.storage.local.get.mockResolvedValue({ zen_last_user_id: 'GAIA_EMP' })
+    vi.spyOn(Storage, 'getFolders').mockResolvedValue({
+      root: [{ id: 'f_empty', type: 'folder', name: 'Empty', children: [] }],
+      uncategorized: [],
+    })
+    vi.spyOn(Storage, 'getChannels').mockResolvedValue({})
+    vi.spyOn(Storage, 'getFeedFilter').mockResolvedValue('f_empty')
+
+    const mockFetch = vi.fn()
+    const controller = createSubscriptionsFeedController({
+      fetchImpl: mockFetch,
+      getCredentials: vi.fn().mockResolvedValue({
+        apiKey: 'TEST_KEY',
+        context: { client: { clientName: 'WEB' } },
+      }),
+    })
+    controller.start()
+    await new Promise((r) => setTimeout(r, 30))
+
+    expect(mockFetch).not.toHaveBeenCalled()
+    expect(document.getElementById('tube-zenify-feed-empty-state')).toBeTruthy()
+  })
+
+  it('sends CLEAR_FEED_FILTER_IF_NO_SUBSCRIPTIONS_TAB on yt-navigate-finish leaving subscriptions', async () => {
+    const { Storage } = await import('../src/utils/storage')
+
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML =
+      '<ytd-browse page-subtype="subscriptions"><ytd-rich-grid-renderer></ytd-rich-grid-renderer></ytd-browse>'
+
+    chrome.runtime.id = 'test-ext-id'
+    chrome.storage.onChanged = {
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }
+    chrome.storage.local.get.mockResolvedValue({ zen_last_user_id: 'GAIA_NAV' })
+    chrome.runtime.sendMessage.mockReturnValue(Promise.resolve())
+    vi.spyOn(Storage, 'getFolders').mockResolvedValue({
+      root: [{ id: 'f1', type: 'folder', name: 'Tech', children: ['UC_1'] }],
+      uncategorized: [],
+    })
+    vi.spyOn(Storage, 'getChannels').mockResolvedValue({
+      UC_1: { id: 'UC_1', name: 'Ch1' },
+    })
+    vi.spyOn(Storage, 'getFeedFilter').mockResolvedValue('f1')
+    const saveFeedFilterSpy = vi
+      .spyOn(Storage, 'saveFeedFilter')
+      .mockResolvedValue()
+
+    const controller = createSubscriptionsFeedController({
+      fetchImpl: vi.fn().mockResolvedValue({
+        ok: true,
+        text: async () => '<?xml version="1.0"?><feed xmlns="urn:atom"></feed>',
+      }),
+    })
+    controller.start()
+    await new Promise((r) => setTimeout(r, 30))
+
+    window.history.pushState({}, '', '/watch?v=leaving')
+    window.dispatchEvent(new CustomEvent('yt-navigate-finish'))
+    await new Promise((r) => setTimeout(r, 20))
+
+    expect(saveFeedFilterSpy).not.toHaveBeenCalled()
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+      action: 'CLEAR_FEED_FILTER_IF_NO_SUBSCRIPTIONS_TAB',
+      userId: 'GAIA_NAV',
+    })
+  })
 })

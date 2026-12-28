@@ -1264,7 +1264,7 @@ function createVideoCardElement(doc, video, channelsMap = {}) {
   if (video.isLive) {
     const liveBadge = doc.createElement('span')
     liveBadge.className = 'tz-badge tz-badge-live'
-    liveBadge.textContent = 'LIVE'
+    liveBadge.textContent = getMessage('filterLive', 'LIVE')
     thumbLink.appendChild(liveBadge)
   } else if (video.duration) {
     const durBadge = doc.createElement('span')
@@ -1401,9 +1401,51 @@ export function renderFilteredFeedGrid({
   // Reconcile DOM order in place, reusing existing card elements without redrawing them
   for (let i = 0; i < desiredVideos.length; i++) {
     const video = desiredVideos[i]
-    const card =
-      existingCards.get(video.videoId) ||
-      createVideoCardElement(doc, video, channelsMap)
+    const existingCard = existingCards.get(video.videoId)
+    let card = existingCard
+    if (card) {
+      // Hydrate missing avatar or channel name when channelsMap updates asynchronously
+      const fallbackMeta = getOwnChannel(channelsMap, video.channelId)
+      const avatarUrl =
+        normalizeHttpsUrl(video.channelAvatar) ||
+        normalizeHttpsUrl(fallbackMeta?.icon) ||
+        ''
+      const defaultChannelUrl = video.channelId
+        ? video.channelId.startsWith('@')
+          ? `/@${encodeURIComponent(video.channelId.slice(1))}`
+          : `/channel/${encodeURIComponent(video.channelId)}`
+        : '#'
+      const safeChannelUrl = sanitizeFeedHref(
+        video.channelUrl,
+        defaultChannelUrl
+      )
+      const body = card.querySelector('.tz-card-body')
+      if (body && avatarUrl && !body.querySelector('.tz-avatar-link')) {
+        const avatarLink = doc.createElement('a')
+        avatarLink.className = 'tz-avatar-link'
+        avatarLink.href = safeChannelUrl
+        const avatarImg = doc.createElement('img')
+        avatarImg.className = 'tz-avatar-img'
+        avatarImg.src = avatarUrl
+        avatarImg.alt = video.channelName || fallbackMeta?.name || ''
+        avatarImg.loading = 'lazy'
+        avatarLink.appendChild(avatarImg)
+        body.prepend(avatarLink)
+      }
+      const meta = card.querySelector('.tz-card-meta')
+      const displayChannel = video.channelName || fallbackMeta?.name || ''
+      if (meta && displayChannel && !meta.querySelector('.tz-channel-name')) {
+        const channelLink = doc.createElement('a')
+        channelLink.className = 'tz-channel-name'
+        channelLink.href = safeChannelUrl
+        channelLink.textContent = displayChannel
+        const statsEl = meta.querySelector('.tz-video-stats')
+        if (statsEl) meta.insertBefore(channelLink, statsEl)
+        else meta.appendChild(channelLink)
+      }
+    } else {
+      card = createVideoCardElement(doc, video, channelsMap)
+    }
     const currentAtIndex = grid.children[i] || null
     if (currentAtIndex !== card) {
       grid.insertBefore(card, currentAtIndex)
@@ -1609,11 +1651,17 @@ export function renderFeedFilterBar({
       emptyEl.dataset.renderKey = emptyKey
       emptyEl.textContent = ''
 
+      const canLoadMore = Boolean(hasMore && onLoadMore)
       const msg = doc.createElement('span')
-      msg.textContent = getMessage(
-        'feedFilterNoMatches',
-        'No matching videos found in the scanned subscriptions. Click "Load more" to scan older videos.'
-      )
+      msg.textContent = canLoadMore
+        ? getMessage(
+            'feedFilterNoMatches',
+            'No matching videos found in the scanned subscriptions. Click "Load more" to scan older videos.'
+          )
+        : getMessage(
+            'feedFilterNoMatchesAllScanned',
+            'No matching videos found in this folder.'
+          )
       emptyEl.appendChild(msg)
 
       const actions = doc.createElement('div')
@@ -1735,17 +1783,28 @@ export function createSubscriptionsFeedController({
 
   function getActiveFolderContext() {
     if (!activeFolderId) {
-      return { effectiveFolderId: null, matcher: null, ucIds: [] }
+      return {
+        effectiveFolderId: null,
+        matcher: null,
+        ucIds: [],
+        channelCount: 0,
+      }
     }
     const folderNode = findFolderById(folderStructure.root, activeFolderId)
     if (!folderNode) {
-      return { effectiveFolderId: null, matcher: null, ucIds: [] }
+      return {
+        effectiveFolderId: null,
+        matcher: null,
+        ucIds: [],
+        channelCount: 0,
+      }
     }
     const channelIds = collectFolderChannelIds(folderNode)
     return {
       effectiveFolderId: activeFolderId,
       matcher: buildChannelMatcher(channelIds, channelsMap),
       ucIds: resolveUcChannelIds(channelIds, channelsMap),
+      channelCount: channelIds.size,
     }
   }
 
@@ -1859,9 +1918,21 @@ export function createSubscriptionsFeedController({
 
   async function loadFolderFeed({ reset = true } = {}) {
     const myToken = ++scanToken
-    const { effectiveFolderId, matcher, ucIds } = getActiveFolderContext()
+    const { effectiveFolderId, matcher, ucIds, channelCount } =
+      getActiveFolderContext()
 
     if (!effectiveFolderId || !matcher || !isSubscriptionsPage()) {
+      isLoading = false
+      renderUI()
+      return
+    }
+
+    if (channelCount === 0) {
+      currentFolderVideos = []
+      currentDisplayLimit = DISPLAY_PAGE_SIZE
+      loadedChannelBatchCount = 0
+      allFolderUcIds = []
+      usingFallbackMode = false
       isLoading = false
       renderUI()
       return
@@ -2018,7 +2089,18 @@ export function createSubscriptionsFeedController({
         scanToken++
         isLoading = false
         if (hadFilter && activeUserId && chrome?.runtime?.id) {
-          Storage.saveFeedFilter(activeUserId, null).catch(() => {})
+          // Ask background to clear persisted filter only if no other /feed/subscriptions tab remains open
+          try {
+            const maybePromise = chrome.runtime.sendMessage({
+              action: 'CLEAR_FEED_FILTER_IF_NO_SUBSCRIPTIONS_TAB',
+              userId: activeUserId,
+            })
+            if (maybePromise && typeof maybePromise.catch === 'function') {
+              maybePromise.catch(() => {})
+            }
+          } catch (_e) {
+            // Ignore runtime messaging errors
+          }
         }
         setRootFilteringClass(document, false)
         document.getElementById(FILTER_BAR_ID)?.remove()
