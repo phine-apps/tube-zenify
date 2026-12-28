@@ -20,8 +20,8 @@
     "description": "Placeholder text for search input"
   },
   "promptNewFolderName": {
-    "message": "输入文件夹名称：",
-    "description": "Label for folder name prompt"
+    "message": "输入文件夹名称...",
+    "description": "Placeholder text for folder name input"
   },
   "errorDuplicateFolder": {
     "message": "该名称的文件夹已存在。",
@@ -108,8 +108,8 @@
     "description": "Button to collapse all folders"
   },
   "errorLoadFolders": {
-    "message": "加载文件夹失败",
-    "description": "Error message when folder loading fails"
+    "message": "加载同步文件夹失败（部分同步）。为保护云端数据，已暂停自动保存。",
+    "description": "Error message when synced folder loading fails and auto-save is paused"
   },
   "badgeNewContent": {
     "message": "新内容",
@@ -257,7 +257,12 @@
     "message": "取消全选"
   },
   "batchSelected": {
-    "message": "已选"
+    "message": "已选 $COUNT$ 项",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
   },
   "batchMove": {
     "message": "移动"
@@ -315,5 +320,43 @@
   },
   "feedFilterAriaLabel": {
     "message": "TubeZenify 文件夹筛选器"
+  },
+  "errorFileReadFailed": {
+    "message": "读取文件失败。"
+  },
+  "errorImportFileTooLarge": {
+    "message": "导入文件过大（最大 10MB）。"
+  },
+  "errorImportInvalidStructure": {
+    "message": "备份文件格式无效。"
+  },
+  "errorSyncLimitExceeded": {
+    "message": "合并数据大小（$SIZE$KB）超出同步存储上限（$LIMIT$KB）。",
+    "placeholders": {
+      "SIZE": {
+        "content": "$1"
+      },
+      "LIMIT": {
+        "content": "$2"
+      }
+    }
+  },
+  "colorAmber": {
+    "message": "琥珀色"
+  },
+  "colorViolet": {
+    "message": "紫罗兰"
+  },
+  "colorBlue": {
+    "message": "蓝色"
+  },
+  "colorEmerald": {
+    "message": "翠绿色"
+  },
+  "colorRose": {
+    "message": "玫瑰红"
+  },
+  "colorSlate": {
+    "message": "石板灰"
   }
 }

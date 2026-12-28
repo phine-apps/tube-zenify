@@ -443,7 +443,7 @@ const Folder = ({ folder, depth = 0 }) => {
                     cfg.dotClass,
                     isActive && 'ring-2 ring-offset-2 ring-zen-accent'
                   )}
-                  title={cfg.label}
+                  title={chrome.i18n.getMessage(cfg.labelKey) || cfg.label}
                 />
               )
             })}

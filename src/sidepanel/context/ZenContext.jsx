@@ -938,12 +938,18 @@ export const ZenProvider = ({ children }) => {
     (jsonString) => {
       try {
         if (jsonString.length > 10 * 1024 * 1024) {
-          throw new Error('Import file is too large (max 10MB)')
+          throw new Error(
+            chrome.i18n.getMessage('errorImportFileTooLarge') ||
+              'Import file is too large (max 10MB).'
+          )
         }
 
         const parsed = JSON.parse(jsonString)
         if (!parsed || typeof parsed !== 'object') {
-          throw new Error('Invalid structure: must be an object')
+          throw new Error(
+            chrome.i18n.getMessage('errorImportInvalidStructure') ||
+              'Invalid backup file format.'
+          )
         }
 
         // v2 format: { channels, playlists }
@@ -980,8 +986,14 @@ export const ZenProvider = ({ children }) => {
             totalSize += Storage.calculateSize(playlistStructure)
           }
           if (totalSize > SYNC_LIMIT) {
+            const sizeKb = (totalSize / 1024).toFixed(1)
+            const limitKb = String(SYNC_LIMIT / 1024)
             throw new Error(
-              `Combined import data size (${(totalSize / 1024).toFixed(1)}KB) exceeds sync storage limit (${SYNC_LIMIT / 1024}KB).`
+              chrome.i18n.getMessage('errorSyncLimitExceeded', [
+                sizeKb,
+                limitKb,
+              ]) ||
+                `Combined data size (${sizeKb}KB) exceeds sync storage limit (${limitKb}KB).`
             )
           }
 
@@ -1017,13 +1029,18 @@ export const ZenProvider = ({ children }) => {
           channels,
           'channel'
         )
-        if (
+        const v1TotalSize =
           Storage.calculateSize(nextV1ChannelsStruct) +
-            Storage.calculateSize(playlistStructure) >
-          SYNC_LIMIT
-        ) {
+          Storage.calculateSize(playlistStructure)
+        if (v1TotalSize > SYNC_LIMIT) {
+          const sizeKb = (v1TotalSize / 1024).toFixed(1)
+          const limitKb = String(SYNC_LIMIT / 1024)
           throw new Error(
-            `Combined import data size exceeds sync storage limit (${SYNC_LIMIT / 1024}KB).`
+            chrome.i18n.getMessage('errorSyncLimitExceeded', [
+              sizeKb,
+              limitKb,
+            ]) ||
+              `Combined data size (${sizeKb}KB) exceeds sync storage limit (${limitKb}KB).`
           )
         }
         if (

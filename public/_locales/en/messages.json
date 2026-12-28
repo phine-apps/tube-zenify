@@ -20,8 +20,8 @@
     "description": "Placeholder text for search input"
   },
   "promptNewFolderName": {
-    "message": "Enter folder name:",
-    "description": "Label for folder name prompt"
+    "message": "Enter folder name...",
+    "description": "Placeholder text for folder name input"
   },
   "errorDuplicateFolder": {
     "message": "A folder with this name already exists.",
@@ -124,8 +124,8 @@
     "description": "Button to collapse all folders"
   },
   "errorLoadFolders": {
-    "message": "Failed to load folders",
-    "description": "Error message when folder loading fails"
+    "message": "Failed to load synced folders (partial sync). Auto-save is paused to protect your cloud data.",
+    "description": "Error message when synced folder loading fails and auto-save is paused"
   },
   "badgeNewContent": {
     "message": "New content",
@@ -287,8 +287,13 @@
     "description": "Button to deselect all items"
   },
   "batchSelected": {
-    "message": "selected",
-    "description": "Suffix for selected item count"
+    "message": "$COUNT$ selected",
+    "description": "Label showing number of selected items in batch mode",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
   },
   "batchMove": {
     "message": "Move",
@@ -365,5 +370,53 @@
   "feedFilterAriaLabel": {
     "message": "TubeZenify Folder Filter",
     "description": "Aria label for the Subscriptions feed folder filter bar"
+  },
+  "errorFileReadFailed": {
+    "message": "Failed to read file.",
+    "description": "Fallback error detail when FileReader fails"
+  },
+  "errorImportFileTooLarge": {
+    "message": "Import file is too large (max 10MB).",
+    "description": "Error message when imported JSON file exceeds 10MB"
+  },
+  "errorImportInvalidStructure": {
+    "message": "Invalid backup file format.",
+    "description": "Error message when imported JSON root is not an object"
+  },
+  "errorSyncLimitExceeded": {
+    "message": "Combined data size ($SIZE$KB) exceeds sync storage limit ($LIMIT$KB).",
+    "description": "Error message when imported data exceeds Chrome Sync storage quota",
+    "placeholders": {
+      "SIZE": {
+        "content": "$1"
+      },
+      "LIMIT": {
+        "content": "$2"
+      }
+    }
+  },
+  "colorAmber": {
+    "message": "Amber",
+    "description": "Folder color name: Amber"
+  },
+  "colorViolet": {
+    "message": "Violet",
+    "description": "Folder color name: Violet"
+  },
+  "colorBlue": {
+    "message": "Blue",
+    "description": "Folder color name: Blue"
+  },
+  "colorEmerald": {
+    "message": "Emerald",
+    "description": "Folder color name: Emerald"
+  },
+  "colorRose": {
+    "message": "Rose",
+    "description": "Folder color name: Rose"
+  },
+  "colorSlate": {
+    "message": "Slate",
+    "description": "Folder color name: Slate"
   }
 }

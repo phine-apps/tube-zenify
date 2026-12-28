@@ -366,8 +366,9 @@ const FolderTree = () => {
                             'Select all'}
                       </button>
                       <span className="text-zen-muted">
-                        {selectedBatchIds.size}{' '}
-                        {chrome.i18n.getMessage('batchSelected') || 'selected'}
+                        {chrome.i18n.getMessage('batchSelected', [
+                          String(selectedBatchIds.size),
+                        ]) || `${selectedBatchIds.size} selected`}
                       </span>
                     </div>
 
