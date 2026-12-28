@@ -77,6 +77,7 @@ describe('ZenContext & useFolderStructure Integration', () => {
     })
     vi.spyOn(Storage, 'saveChannels').mockResolvedValue(undefined)
     vi.spyOn(Storage, 'savePlaylists').mockResolvedValue(undefined)
+    vi.spyOn(Storage, 'clearUserData').mockResolvedValue(undefined)
   })
 
   it('keeps channels in uncategorized when CHANNELS_UPDATED arrives BEFORE Storage.getFolders resolves (Regression #1)', async () => {
@@ -180,6 +181,101 @@ describe('ZenContext & useFolderStructure Integration', () => {
     expect(Storage.saveFolders).toHaveBeenCalledWith(
       'GAIA_USER_1',
       migratedFolders
+    )
+    expect(Storage.clearUserData).toHaveBeenCalledWith('local_old_123')
+    expect(localStorage.getItem('tubezenify_local_user_id')).toBeNull()
+    expect(latestZen.isMigrating).toBe(false)
+  })
+
+  it('still finishes loading if clearing migrated local user data fails', async () => {
+    localStorage.setItem('tubezenify_local_user_id', 'local_cleanup_err')
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    Storage.clearUserData.mockRejectedValueOnce(new Error('cleanup failed'))
+
+    const migratedFolders = {
+      root: [{ id: 'f_mig', type: 'folder', name: 'Migrated', children: [] }],
+      uncategorized: [],
+    }
+    let gaiaFoldersStored = { root: [], uncategorized: [] }
+    Storage.getFolders.mockImplementation(async (uid) => {
+      if (uid === 'local_cleanup_err') return migratedFolders
+      return gaiaFoldersStored
+    })
+    Storage.saveFolders.mockImplementation(async (uid, data) => {
+      if (uid === 'GAIA_USER_1') gaiaFoldersStored = data
+      return { saved: true, size: 120, warning: false }
+    })
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(latestZen.folderStructure.root[0]?.name).toBe('Migrated')
+    })
+    expect(latestZen.isMigrating).toBe(false)
+    expect(localStorage.getItem('tubezenify_local_user_id')).toBeNull()
+    expect(warnSpy).toHaveBeenCalled()
+    warnSpy.mockRestore()
+  })
+
+  it('resets isMigrating and skips local cleanup if migration is cancelled by account switch', async () => {
+    localStorage.setItem('tubezenify_local_user_id', 'local_cancel_1')
+    const deferredSave = createDeferred()
+
+    Storage.getFolders.mockImplementation(async (uid) => {
+      if (uid === 'local_cancel_1') {
+        return {
+          root: [{ id: 'f_loc', type: 'folder', name: 'Local', children: [] }],
+          uncategorized: [],
+        }
+      }
+      if (uid === 'GAIA_USER_2') {
+        return {
+          root: [{ id: 'f_u2', type: 'folder', name: 'User2', children: [] }],
+          uncategorized: [],
+        }
+      }
+      return { root: [], uncategorized: [] }
+    })
+    Storage.saveFolders.mockImplementationOnce(() => deferredSave.promise)
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(latestZen?.isMigrating).toBe(true)
+    })
+
+    // Switch account while GAIA_USER_1 migration save is still in flight
+    act(() => {
+      messageListener({
+        action: 'CHANNELS_UPDATED',
+        gaiaId: 'GAIA_USER_2',
+        channels: { UC_2: { id: 'UC_2', name: 'User 2 Ch' } },
+      })
+    })
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(latestZen.isMigrating).toBe(false)
+      expect(latestZen.folderStructure.root[0]?.name).toBe('User2')
+    })
+
+    // Even after the cancelled save resolves, local_cancel_1 must NOT be cleared
+    await act(async () => {
+      deferredSave.resolve({ saved: true, size: 64, warning: false })
+      await deferredSave.promise
+    })
+    expect(Storage.clearUserData).not.toHaveBeenCalled()
+    expect(localStorage.getItem('tubezenify_local_user_id')).toBe(
+      'local_cancel_1'
     )
   })
 
