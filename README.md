@@ -76,11 +76,15 @@ This project is built with React + Vite.
    npm run dev
    ```
    Keep this command running while developing. Changes to your code will be reflected in the extension automatically.
+   > Note: Production builds (`npm run build`) bundle the isolated content script as a standalone IIFE (`dist/assets/content-index.js`), whereas `npm run dev` uses CRXJS's HMR loader. Always verify with a production build before releasing.
 
-5. **Run tests and linter:**
+5. **Format, lint, test, and verify the built bundle:**
    ```bash
-   npm test
+   npm run format
    npm run lint
+   npm test
+   node scripts/verify/doctor.mjs
+   node scripts/verify/smoke-dist.mjs
    ```
 
 ## Authors

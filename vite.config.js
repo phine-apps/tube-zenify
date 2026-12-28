@@ -38,14 +38,24 @@ function bundleContentScriptIife() {
       })
 
       const distManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+      const obsoleteFiles = new Set()
       if (Array.isArray(distManifest.content_scripts)) {
-        const obsoleteLoaders = new Set()
         distManifest.content_scripts = distManifest.content_scripts.map(
           (cs) => {
             if (!Array.isArray(cs.js)) return cs
             const nextJs = cs.js.map((file) => {
               if (file.includes('index.js-loader')) {
-                obsoleteLoaders.add(file)
+                obsoleteFiles.add(file)
+                const loaderAbs = path.join(distDir, file)
+                if (fs.existsSync(loaderAbs)) {
+                  const loaderCode = fs.readFileSync(loaderAbs, 'utf8')
+                  const chunkMatch = loaderCode.match(
+                    /getURL\(['"](assets\/index\.js-[^'"]+\.js)['"]\)/
+                  )
+                  if (chunkMatch) {
+                    obsoleteFiles.add(chunkMatch[1])
+                  }
+                }
                 return 'assets/content-index.js'
               }
               return file
@@ -54,12 +64,26 @@ function bundleContentScriptIife() {
           }
         )
 
-        for (const loaderRel of obsoleteLoaders) {
-          const loaderAbs = path.join(distDir, loaderRel)
-          if (fs.existsSync(loaderAbs)) {
-            fs.rmSync(loaderAbs)
+        for (const relFile of obsoleteFiles) {
+          const absFile = path.join(distDir, relFile)
+          if (fs.existsSync(absFile)) {
+            fs.rmSync(absFile)
           }
         }
+      }
+
+      if (
+        obsoleteFiles.size > 0 &&
+        Array.isArray(distManifest.web_accessible_resources)
+      ) {
+        distManifest.web_accessible_resources =
+          distManifest.web_accessible_resources.map((war) => {
+            if (!Array.isArray(war.resources)) return war
+            return {
+              ...war,
+              resources: war.resources.filter((res) => !obsoleteFiles.has(res)),
+            }
+          })
       }
 
       fs.writeFileSync(manifestPath, JSON.stringify(distManifest, null, 2))

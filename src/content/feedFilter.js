@@ -1918,6 +1918,16 @@ export function createSubscriptionsFeedController({
       resetFallbackCache()
     }
 
+    if (fallbackFetchedInitial) {
+      const existingMatched = fallbackVideos.filter((v) =>
+        doesVideoMatch(v, matcher)
+      ).length
+      if (existingMatched >= currentDisplayLimit || !fallbackContinuation) {
+        renderUI()
+        return
+      }
+    }
+
     let creds = getCredentials ? await getCredentials() : null
     if (!creds?.apiKey && getCredentials) {
       await new Promise((r) => setTimeout(r, 400))
@@ -1929,6 +1939,7 @@ export function createSubscriptionsFeedController({
     let pagesFetched = 0
     while (pagesFetched < maxPages) {
       if (myToken !== scanToken || !isSubscriptionsPage()) return
+      if (fallbackFetchedInitial && !fallbackContinuation) break
 
       const page = await fetchSubscriptionsPage({
         creds,
@@ -2068,10 +2079,7 @@ export function createSubscriptionsFeedController({
 
     if (!usingFallbackMode) {
       currentDisplayLimit += DISPLAY_PAGE_SIZE
-      if (
-        currentDisplayLimit > currentFolderVideos.length &&
-        loadedChannelBatchCount < allFolderUcIds.length
-      ) {
+      if (loadedChannelBatchCount < allFolderUcIds.length) {
         loadFolderFeed({ reset: false })
       } else {
         // Instant reveal of next batch already sorted in memory (0ms, 0 network requests)
@@ -2094,10 +2102,20 @@ export function createSubscriptionsFeedController({
   }
 
   async function applyExternalFilter(folderId, userIdHint) {
+    const normalizedFolderId = folderId || null
+    if (
+      activeUserId &&
+      (!userIdHint || activeUserId === userIdHint) &&
+      activeFolderId === normalizedFolderId &&
+      isLoading &&
+      isSubscriptionsPage()
+    ) {
+      return
+    }
     const myToken = ++scanToken
     await loadState(userIdHint)
     if (myToken !== scanToken) return
-    activeFolderId = folderId || null
+    activeFolderId = normalizedFolderId
     isLoading = false
     if (activeFolderId && isSubscriptionsPage()) {
       loadFolderFeed({ reset: true })

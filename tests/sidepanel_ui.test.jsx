@@ -605,4 +605,47 @@ describe('Sidepanel UI Integration', () => {
 
     alertSpy.mockRestore()
   })
+
+  it('excludes filtered-out channels from batch move when search query hides previously selected items', async () => {
+    const {
+      getByText,
+      getAllByText,
+      getByTitle,
+      getByPlaceholderText,
+      queryByText,
+    } = render(<App />)
+
+    await waitFor(() => {
+      expect(getByText('Live Gamer')).toBeInTheDocument()
+      expect(getByText('Tech News')).toBeInTheDocument()
+    })
+
+    // Enter batch mode and select all visible uncategorized channels (Live Gamer + Tech News)
+    fireEvent.click(getByTitle('batchOrganize'))
+    fireEvent.click(getByText('batchSelectAll'))
+
+    // Filter search to only show "Live" -> "Tech News" is hidden
+    const searchInput = getByPlaceholderText('searchPlaceholder')
+    fireEvent.change(searchInput, { target: { value: 'Live' } })
+    expect(getByText('Live Gamer')).toBeInTheDocument()
+    expect(queryByText('Tech News')).not.toBeInTheDocument()
+
+    // Move selected items into Gaming folder
+    fireEvent.click(getByText('batchMove'))
+
+    // Clear search and verify only Live Gamer moved into Gaming while Tech News stayed uncategorized
+    fireEvent.change(searchInput, { target: { value: '' } })
+    await waitFor(() => {
+      expect(getByText('Live Gamer')).toBeInTheDocument()
+      expect(getByText('Tech News')).toBeInTheDocument()
+    })
+
+    // Gaming folder badge should show count 1 (only Live Gamer), not 2
+    const gamingLabel = getAllByText('Gaming').find(
+      (el) => el.tagName === 'SPAN'
+    )
+    const gamingRow = gamingLabel?.closest('div')
+    expect(gamingRow?.textContent).toContain('1')
+    expect(gamingRow?.textContent).not.toContain('2')
+  })
 })
