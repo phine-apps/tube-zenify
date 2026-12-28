@@ -167,8 +167,7 @@ function measureSyncStorageObjectBytes(storageObj) {
 function estimateShardedSyncBytes(data) {
   const dataString = JSON.stringify(data)
   if (typeof dataString !== 'string') return 0
-  const maxChunkBytes = Math.min(MAX_CHUNK_SIZE, 6500)
-  const chunks = splitStringByByteLimit(dataString, maxChunkBytes)
+  const chunks = splitStringByByteLimit(dataString, MAX_CHUNK_SIZE)
   let total = META_ENTRY_OVERHEAD_BYTES
   for (const chunk of chunks) {
     total +=
@@ -197,8 +196,7 @@ async function saveShardedFolders(
   }
 
   // Reserve room for key name + JSON quotes so each item stays well under 8192 bytes
-  const maxChunkBytes = Math.min(MAX_CHUNK_SIZE, 6500)
-  const chunks = splitStringByByteLimit(dataString, maxChunkBytes)
+  const chunks = splitStringByByteLimit(dataString, MAX_CHUNK_SIZE)
 
   const storageObj = {
     [metaKey]: {

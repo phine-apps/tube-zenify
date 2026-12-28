@@ -47,17 +47,21 @@ This section guides you through submitting an enhancement suggestion for TubeZen
    npm run dev
    ```
    With this running, changes you make to the source code will be automatically reflected in the extension.
-6. **Run tests and linter:**
+6. **Format, lint, and run tests:**
    ```bash
-   npm test
+   npm run format
    npm run lint
+   npm test
    ```
+   > Note: ESLint enforces Prettier formatting (`prettier/prettier`), so run `npm run format` before committing.
 
-## Production Build
+## Production Build & Verification
 
-To create an optimized, production-ready build for distribution:
+To create an optimized, production-ready build for distribution and verify the built `dist/` bundle:
 ```bash
 npm run build
+node scripts/verify/doctor.mjs
+node scripts/verify/smoke-dist.mjs
 ```
 The output in `dist` will be minified and optimized.
 

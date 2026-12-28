@@ -4,7 +4,7 @@
     "description": "Name of the extension"
   },
   "extensionDescription": {
-    "message": "让您的订阅列表井井有条，享受 Zen 模式。",
+    "message": "整理您的订阅频道和播放列表，让观看体验井井有条。",
     "description": "Description of the extension"
   },
   "folderUncategorized": {
@@ -20,8 +20,8 @@
     "description": "Placeholder text for search input"
   },
   "promptNewFolderName": {
-    "message": "输入文件夹名称：",
-    "description": "Label for folder name prompt"
+    "message": "输入文件夹名称...",
+    "description": "Placeholder text for folder name input"
   },
   "errorDuplicateFolder": {
     "message": "该名称的文件夹已存在。",
@@ -64,7 +64,7 @@
     "description": "Status message when extension cannot connect to tab"
   },
   "statusOpeningYouTube": {
-    "message": "正在打开 YouTube 以获取频道...",
+    "message": "正在打开 YouTube 以获取媒体库...",
     "description": "Status message while waiting for YouTube tab"
   },
   "renameFolder": {
@@ -108,8 +108,8 @@
     "description": "Button to collapse all folders"
   },
   "errorLoadFolders": {
-    "message": "加载文件夹失败",
-    "description": "Error message when folder loading fails"
+    "message": "加载同步文件夹失败（部分同步）。为保护云端数据，已暂停自动保存。",
+    "description": "Error message when synced folder loading fails and auto-save is paused"
   },
   "badgeNewContent": {
     "message": "新内容",
@@ -167,153 +167,256 @@
     "description": "Detailed error message when connection fails"
   },
   "syncEnabled": {
-    "message": "云同步 已开启"
+    "message": "云同步已开启",
+    "description": "Status message when cloud sync is active"
   },
   "syncDisabled": {
-    "message": "仅限本地存储"
+    "message": "仅限本地存储",
+    "description": "Status message when data is only stored locally"
   },
   "menuAbout": {
-    "message": "关于 TubeZenify"
+    "message": "关于 TubeZenify",
+    "description": "Menu item to open the about modal"
   },
   "aboutTitle": {
-    "message": "关于 TubeZenify"
+    "message": "关于 TubeZenify",
+    "description": "Title of the about modal"
   },
   "aboutDisclaimer": {
-    "message": "TubeZenify 是一个非官方扩展，与 YouTube™ 无关。"
+    "message": "TubeZenify 是一个非官方扩展，与 YouTube™ 无关。",
+    "description": "Disclaimer text"
   },
   "aboutWarranty": {
-    "message": "由于 YouTube 的更新，功能可能会更改或失效。"
+    "message": "由于 YouTube 的更新，功能可能会更改或失效。",
+    "description": "Warranty disclaimer"
   },
   "aboutPrivacy": {
-    "message": "所有数据仅在您的设备上通过您的个人 Google 账户存储进行处理。"
+    "message": "所有数据仅在您的设备上通过您的个人 Google 账户存储进行处理。",
+    "description": "Privacy note"
   },
   "labelMaintenance": {
-    "message": "维护"
+    "message": "维护",
+    "description": "Label for maintenance section in settings"
   },
   "labelLocalBackup": {
-    "message": "本地备份"
+    "message": "本地备份",
+    "description": "Label for backup section in settings"
   },
   "labelInfo": {
-    "message": "信息"
+    "message": "信息",
+    "description": "Label for info section in settings"
   },
   "tabChannels": {
-    "message": "频道"
+    "message": "频道",
+    "description": "Tab label for subscribed channels"
   },
   "tabPlaylists": {
-    "message": "播放列表"
+    "message": "播放列表",
+    "description": "Tab label for playlists and library"
   },
   "quickAccessTitle": {
-    "message": "快速访问"
+    "message": "快速访问",
+    "description": "Section title for quick access links"
   },
   "quickWatchLater": {
-    "message": "稍后观看"
+    "message": "稍后观看",
+    "description": "Quick link to Watch Later playlist"
   },
   "quickLikedVideos": {
-    "message": "赞过的视频"
+    "message": "赞过的视频",
+    "description": "Quick link to Liked Videos playlist"
   },
   "quickHistory": {
-    "message": "历史记录"
+    "message": "历史记录",
+    "description": "Quick link to Watch History"
   },
   "quickAllPlaylists": {
-    "message": "全部播放列表"
+    "message": "全部播放列表",
+    "description": "Quick link to all playlists page"
   },
   "searchPlaylistsPlaceholder": {
-    "message": "搜索播放列表..."
+    "message": "搜索播放列表...",
+    "description": "Placeholder text for playlist search input"
   },
   "noPlaylistSearchResults": {
-    "message": "未找到匹配的播放列表。"
+    "message": "未找到匹配的播放列表。",
+    "description": "Message shown when playlist search returns no results"
   },
   "confirmDeletePlaylistFolder": {
-    "message": "确定要删除此文件夹吗？其中的播放列表将移至“未分类”。"
+    "message": "确定要删除此文件夹吗？其中的播放列表将移至“未分类”。",
+    "description": "Confirmation prompt before deleting a playlist folder"
   },
   "noPlaylistsFound": {
-    "message": "尚未找到创建或保存的播放列表。（可通过上方的快速访问打开“稍后观看”和“赞过的视频”。）"
+    "message": "尚未找到创建或保存的播放列表。（可通过上方的快速访问打开“稍后观看”和“赞过的视频”。）",
+    "description": "Empty state message when no playlists are found"
   },
   "filterLive": {
-    "message": "直播中"
+    "message": "直播中",
+    "description": "Filter chip label for live channels"
   },
   "filterNew": {
-    "message": "新内容"
+    "message": "新内容",
+    "description": "Filter chip label for channels with new content"
   },
   "sortLabel": {
-    "message": "排序方式"
+    "message": "排序方式",
+    "description": "Aria label for sort selector"
   },
   "sortManual": {
-    "message": "手动"
+    "message": "手动",
+    "description": "Manual sort order option"
   },
   "sortName": {
-    "message": "名称 (A-Z)"
+    "message": "名称 (A-Z)",
+    "description": "Alphabetical sort order option"
   },
   "sortStatus": {
-    "message": "直播与新内容优先"
+    "message": "直播与新内容优先",
+    "description": "Status priority sort order option"
   },
   "batchOrganize": {
-    "message": "多选移动"
+    "message": "多选移动",
+    "description": "Tooltip for batch selection toggle"
   },
   "batchSelectAll": {
-    "message": "全选"
+    "message": "全选",
+    "description": "Button to select all uncategorized items"
   },
   "batchDeselectAll": {
-    "message": "取消全选"
+    "message": "取消全选",
+    "description": "Button to deselect all items"
   },
   "batchSelected": {
-    "message": "已选"
+    "message": "已选 $COUNT$ 项",
+    "description": "Label showing number of selected items in batch mode",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
   },
   "batchMove": {
-    "message": "移动"
+    "message": "移动",
+    "description": "Button to move selected items to target folder"
   },
   "customizeFolder": {
-    "message": "颜色与图标"
+    "message": "颜色与图标",
+    "description": "Label for folder color and emoji customization"
   },
   "actionReset": {
-    "message": "重置"
+    "message": "重置",
+    "description": "Button to reset custom folder icon"
   },
   "labelPreferences": {
-    "message": "偏好设置"
+    "message": "偏好设置",
+    "description": "Settings menu section header for preferences"
   },
   "prefChannelOpenTarget": {
-    "message": "频道打开方式"
+    "message": "频道打开方式",
+    "description": "Label for channel click destination setting"
   },
   "prefChannelTargetHome": {
-    "message": "主页"
+    "message": "主页",
+    "description": "Channel home tab option"
   },
   "prefChannelTargetVideos": {
-    "message": "视频列表"
+    "message": "视频列表",
+    "description": "Channel videos tab option"
   },
   "filterFolderFeed": {
-    "message": "筛选订阅动态"
+    "message": "筛选订阅动态",
+    "description": "Button tooltip to filter the YouTube Subscriptions feed by this folder"
   },
   "feedFilterAll": {
-    "message": "全部"
+    "message": "全部",
+    "description": "Chip label to show all channels in Subscriptions feed"
   },
   "feedFilterActive": {
-    "message": "正在筛选动态："
+    "message": "正在筛选动态：",
+    "description": "Label prefix in active feed filter banner"
   },
   "feedFilterClear": {
-    "message": "清除筛选"
+    "message": "清除筛选",
+    "description": "Button to clear active Subscriptions feed filter"
   },
   "feedFilterNoMatches": {
-    "message": "已扫描的视频中暂无匹配项。点击“加载更多”可继续查找更早的视频。"
+    "message": "已扫描的视频中暂无匹配项。点击“加载更多”可继续查找更早的视频。",
+    "description": "Message shown on Subscriptions page when no scanned videos match the selected folder"
   },
   "feedFilterNoMatchesAllScanned": {
-    "message": "此文件夹中未找到匹配的视频。"
+    "message": "此文件夹中未找到匹配的视频。",
+    "description": "Message shown on Subscriptions page when no videos match the selected folder and no more pages can be loaded"
   },
   "feedFilterLoadMore": {
-    "message": "加载更多"
+    "message": "加载更多",
+    "description": "Button to scan older videos on Subscriptions page"
   },
   "feedFilterLoading": {
-    "message": "正在扫描订阅视频..."
+    "message": "正在扫描订阅视频...",
+    "description": "Status text while scanning subscription pages in memory"
   },
   "actionOpenExtension": {
-    "message": "打开 TubeZenify"
+    "message": "打开 TubeZenify",
+    "description": "Tooltip for the browser toolbar action icon"
   },
   "errorFolderNameTooLong": {
-    "message": "文件夹名称过长（最多 200 个字符）。"
+    "message": "文件夹名称过长（最多 200 个字符）。",
+    "description": "Error message when folder name exceeds 200 characters"
   },
   "actionClearSearch": {
-    "message": "清除搜索"
+    "message": "清除搜索",
+    "description": "Aria label for clearing the search input"
   },
   "feedFilterAriaLabel": {
-    "message": "TubeZenify 文件夹筛选器"
+    "message": "TubeZenify 文件夹筛选器",
+    "description": "Aria label for the Subscriptions feed folder filter bar"
+  },
+  "errorFileReadFailed": {
+    "message": "读取文件失败。",
+    "description": "Fallback error detail when FileReader fails"
+  },
+  "errorImportFileTooLarge": {
+    "message": "导入文件过大（最大 10MB）。",
+    "description": "Error message when imported JSON file exceeds 10MB"
+  },
+  "errorImportInvalidStructure": {
+    "message": "备份文件格式无效。",
+    "description": "Error message when imported JSON root is not an object"
+  },
+  "errorSyncLimitExceeded": {
+    "message": "合并数据大小（$SIZE$KB）超出同步存储上限（$LIMIT$KB）。",
+    "description": "Error message when imported data exceeds Chrome Sync storage quota",
+    "placeholders": {
+      "SIZE": {
+        "content": "$1"
+      },
+      "LIMIT": {
+        "content": "$2"
+      }
+    }
+  },
+  "colorAmber": {
+    "message": "琥珀色",
+    "description": "Folder color name: Amber"
+  },
+  "colorViolet": {
+    "message": "紫罗兰",
+    "description": "Folder color name: Violet"
+  },
+  "colorBlue": {
+    "message": "蓝色",
+    "description": "Folder color name: Blue"
+  },
+  "colorEmerald": {
+    "message": "翠绿色",
+    "description": "Folder color name: Emerald"
+  },
+  "colorRose": {
+    "message": "玫瑰红",
+    "description": "Folder color name: Rose"
+  },
+  "colorSlate": {
+    "message": "石板灰",
+    "description": "Folder color name: Slate"
   }
 }

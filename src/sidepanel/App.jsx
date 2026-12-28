@@ -222,7 +222,10 @@ const MainLayout = () => {
                 importSettings(event.target.result)
               }
               reader.onerror = () => {
-                const detail = reader.error?.message || 'Failed to read file'
+                const detail =
+                  reader.error?.message ||
+                  chrome.i18n.getMessage('errorFileReadFailed') ||
+                  'Failed to read file.'
                 alert(
                   (chrome.i18n.getMessage('importFailed') ||
                     'Failed to import: ') + detail
@@ -432,15 +435,13 @@ const MainLayout = () => {
 
 function App() {
   return (
-    <React.StrictMode>
-      <ZenProvider>
-        <ErrorBoundary>
-          <DndProvider backend={HTML5Backend}>
-            <MainLayout />
-          </DndProvider>
-        </ErrorBoundary>
-      </ZenProvider>
-    </React.StrictMode>
+    <ZenProvider>
+      <ErrorBoundary>
+        <DndProvider backend={HTML5Backend}>
+          <MainLayout />
+        </DndProvider>
+      </ErrorBoundary>
+    </ZenProvider>
   )
 }
 

@@ -590,5 +590,41 @@ describe('Background Library', () => {
       const result = findPlaylistsAndContinuation(data)
       expect(Object.keys(result.playlists)).toEqual([])
     })
+
+    it('joins multi-run channel titles and normalizes/rejects non-https channel icons', () => {
+      const data = {
+        items: [
+          {
+            gridChannelRenderer: {
+              channelId: 'UC_MULTI_RUN',
+              title: {
+                runs: [{ text: 'Tech ' }, { text: 'Daily' }],
+              },
+              thumbnail: {
+                thumbnails: [{ url: '//yt3.ggpht.com/avatar.jpg' }],
+              },
+            },
+          },
+          {
+            gridChannelRenderer: {
+              channelId: 'UC_BAD_ICON',
+              title: { simpleText: 'Bad Icon Channel' },
+              thumbnail: {
+                thumbnails: [{ url: 'invalid-non-https-icon' }],
+              },
+            },
+          },
+        ],
+      }
+
+      const result = findChannelsAndContinuation(data)
+      expect(result.channels.UC_MULTI_RUN.name).toBe('Tech Daily')
+      expect(result.channels.UC_MULTI_RUN.icon).toBe(
+        'https://yt3.ggpht.com/avatar.jpg'
+      )
+      expect(result.channels.UC_BAD_ICON.icon).toBe(
+        'https://www.gstatic.com/youtube/img/channels/default_profile_picture_default.png'
+      )
+    })
   })
 })

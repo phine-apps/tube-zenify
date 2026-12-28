@@ -238,4 +238,98 @@ describe('MAIN World Script (src/content/main-world.js)', () => {
       },
     ])
   })
+
+  it('does not throw when badge label is an empty object structure', async () => {
+    const guide = document.createElement('ytd-guide-renderer')
+    guide.__data__ = {
+      sections: [
+        {
+          guideSubscriptionsSectionRenderer: {
+            items: [
+              {
+                guideEntryRenderer: {
+                  channelId: 'UC_BADGE_OBJ',
+                  formattedTitle: { simpleText: 'Badge Object Channel' },
+                  thumbnail: {
+                    thumbnails: [{ url: 'https://yt3.ggpht.com/avatar.jpg' }],
+                  },
+                  badges: [
+                    {
+                      metadataBadgeRenderer: {
+                        style: 'BADGE_STYLE_TYPE_VERIFIED',
+                        label: { runs: [] },
+                      },
+                    },
+                    {
+                      metadataBadgeRenderer: {
+                        style: 'BADGE_STYLE_TYPE_SIMPLE',
+                        label: { simpleText: '' },
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    }
+    document.body.appendChild(guide)
+
+    const result = await requestMainWorld(
+      'TUBE_ZENIFY_REQUEST_GUIDE_DATA',
+      'TUBE_ZENIFY_RESPONSE_GUIDE_DATA'
+    )
+
+    expect(result).toEqual([
+      {
+        id: 'UC_BADGE_OBJ',
+        name: 'Badge Object Channel',
+        icon: 'https://yt3.ggpht.com/avatar.jpg',
+        isLive: false,
+        hasNewContent: false,
+      },
+    ])
+  })
+
+  it('normalizes protocol-relative channel icon URLs to https', async () => {
+    const guide = document.createElement('ytd-guide-renderer')
+    guide.data = {
+      items: [
+        {
+          guideSubscriptionsSectionRenderer: {
+            items: [
+              {
+                guideEntryRenderer: {
+                  navigationEndpoint: {
+                    browseEndpoint: { browseId: 'UC_PROTO_REL' },
+                  },
+                  formattedTitle: { simpleText: 'Proto Rel Channel' },
+                  thumbnail: {
+                    thumbnails: [{ url: '//yt3.ggpht.com/avatar.jpg' }],
+                  },
+                },
+              },
+            ],
+          },
+        },
+      ],
+    }
+    document.body.appendChild(guide)
+
+    const result = await requestMainWorld(
+      'TUBE_ZENIFY_REQUEST_GUIDE_DATA',
+      'TUBE_ZENIFY_RESPONSE_GUIDE_DATA'
+    )
+
+    expect(result).toEqual([
+      {
+        id: 'UC_PROTO_REL',
+        name: 'Proto Rel Channel',
+        icon: 'https://yt3.ggpht.com/avatar.jpg',
+        isLive: false,
+        hasNewContent: false,
+      },
+    ])
+  })
 })

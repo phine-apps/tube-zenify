@@ -1771,7 +1771,11 @@ export function createSubscriptionsFeedController({
     const gaiaId = Identity.extractGaiaId()
     const uid = gaiaId || userIdHint || (await resolveActiveUserId())
     if (!uid) return
+    const switchedAccount = Boolean(activeUserId && activeUserId !== uid)
     activeUserId = uid
+    if (switchedAccount) {
+      folderStructure = { root: [], uncategorized: [] }
+    }
 
     try {
       const [folders, channels, feedFilter] = await Promise.all([

@@ -101,7 +101,8 @@
         // Real channels start with 'UC' or '@'.
         if (!id.startsWith('UC') && !id.startsWith('@')) return
 
-        const icon = item.thumbnail?.thumbnails?.[0]?.url
+        const rawIcon = item.thumbnail?.thumbnails?.[0]?.url || ''
+        const icon = rawIcon.startsWith('//') ? `https:${rawIcon}` : rawIcon
 
         // 2. Icon Validation: System items often have no icon or invalid ones.
         if (!icon || !icon.startsWith('https://')) return
@@ -115,13 +116,9 @@
           if (badges) {
             const badgeArray = Array.isArray(badges) ? badges : [badges]
             isLive = badgeArray.some((b) => {
-              const r = b.metadataBadgeRenderer || b
-              const label = (
-                r.label?.simpleText ||
-                r.label?.runs?.[0]?.text ||
-                r.label ||
-                ''
-              ).toLowerCase()
+              const r = b?.metadataBadgeRenderer || b
+              if (!r || typeof r !== 'object') return false
+              const label = extractText(r.label).toLowerCase()
               return (
                 r.style === 'BADGE_STYLE_TYPE_LIVE_NOW' ||
                 label.includes('live') ||

@@ -13,4 +13,4 @@ export const STORAGE_KEYS = {
 export const SYSTEM_PLAYLIST_IDS = new Set(['WL', 'LL', 'HL', 'LM'])
 
 export const SYNC_LIMIT = 100 * 1024 // 100KB total limit for sync storage
-export const MAX_CHUNK_SIZE = 7000 // Safely under 8KB limit per item
+export const MAX_CHUNK_SIZE = 6500 // Safely under 8KB limit per item (reserves room for key + JSON escaping)

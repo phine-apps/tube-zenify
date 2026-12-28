@@ -1375,4 +1375,73 @@ describe('Subscriptions Feed Filter', () => {
     expect(result).toBeNull()
     expect(document.getElementById('tube-zenify-filtered-view')).toBeNull()
   })
+
+  it('clears previous account folderStructure when switching accounts and new account hits a storage read error', async () => {
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML = `
+      <ytd-browse page-subtype="subscriptions">
+        <ytd-rich-grid-renderer><div id="contents"></div></ytd-rich-grid-renderer>
+      </ytd-browse>
+    `
+
+    const syncStore = {
+      GAIA_ACC_A_zen_folders_meta: { chunks: 1, size: 100, updatedAt: 1 },
+      GAIA_ACC_A_zen_folders_v2_0: JSON.stringify({
+        root: [
+          {
+            id: 'f_acc_a',
+            type: 'folder',
+            name: 'Account A Folder',
+            children: ['UC_A'],
+          },
+        ],
+        uncategorized: [],
+      }),
+      // Account B has broken partial sync (meta says 2 chunks, chunk 1 missing)
+      GAIA_ACC_B_zen_folders_meta: { chunks: 2, size: 100, updatedAt: 2 },
+      GAIA_ACC_B_zen_folders_v2_0: '{"root":',
+    }
+    const localStore = {}
+
+    const origSyncGet = chrome.storage.sync.get
+    const origLocalGet = chrome.storage.local.get
+    const origErr = console.error
+    console.error = vi.fn()
+    chrome.storage.sync.get = vi.fn(async (keys) => {
+      if (keys == null) return { ...syncStore }
+      const list = Array.isArray(keys) ? keys : [keys]
+      const out = {}
+      for (const k of list) {
+        if (k in syncStore) out[k] = syncStore[k]
+      }
+      return out
+    })
+    chrome.storage.local.get = vi.fn(async (keys) => {
+      const list = Array.isArray(keys) ? keys : [keys]
+      const out = {}
+      for (const k of list) {
+        if (k in localStore) out[k] = localStore[k]
+      }
+      return out
+    })
+
+    try {
+      const controller = createSubscriptionsFeedController({
+        fetchImpl: vi.fn(),
+      })
+
+      await controller.applyExternalFilter(null, 'GAIA_ACC_A')
+      expect(
+        document.getElementById('tube-zenify-feed-filter-bar')?.textContent
+      ).toContain('Account A Folder')
+
+      await controller.applyExternalFilter(null, 'GAIA_ACC_B')
+      expect(document.getElementById('tube-zenify-feed-filter-bar')).toBeNull()
+    } finally {
+      console.error = origErr
+      chrome.storage.sync.get = origSyncGet
+      chrome.storage.local.get = origLocalGet
+      window.history.pushState({}, '', '/')
+    }
+  })
 })

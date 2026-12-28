@@ -161,7 +161,6 @@ const ChannelItem = ({
                 alt={itemData.name}
                 className="w-8 h-8 rounded-full object-cover bg-gray-100 shadow-sm group-hover/channel:scale-105 transition-transform"
                 onError={(e) => {
-                  e.currentTarget.onerror = null
                   if (e.currentTarget.src !== DEFAULT_AVATAR) {
                     e.currentTarget.src = DEFAULT_AVATAR
                   }

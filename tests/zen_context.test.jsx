@@ -1003,4 +1003,88 @@ describe('ZenContext & useFolderStructure Integration', () => {
     })
     expect(Storage.savePlaylists).toHaveBeenCalledWith('GAIA_USER_1', {})
   })
+
+  it('preserves currently subscribed channels and playlists in uncategorized when importing a partial backup', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    try {
+      Storage.getFolders.mockResolvedValue({ root: [], uncategorized: [] })
+      Storage.getPlaylistFolders.mockResolvedValue({
+        root: [],
+        uncategorized: [],
+      })
+      Storage.getChannels.mockResolvedValue({
+        UC_IN_BACKUP: { id: 'UC_IN_BACKUP', name: 'In Backup' },
+        UC_NEW_SUB: { id: 'UC_NEW_SUB', name: 'New Sub' },
+      })
+      Storage.getPlaylists.mockResolvedValue({
+        PL_IN_BACKUP: { id: 'PL_IN_BACKUP', name: 'In Backup PL' },
+        PL_NEW_SUB: { id: 'PL_NEW_SUB', name: 'New PL' },
+      })
+
+      const { getByTestId } = render(
+        <ZenProvider>
+          <Inspector />
+        </ZenProvider>
+      )
+
+      await waitFor(() => {
+        expect(getByTestId('loaded').textContent).toBe('true')
+        expect(Object.keys(latestZen.channels)).toContain('UC_NEW_SUB')
+      })
+
+      act(() => {
+        latestZen.importSettings(
+          JSON.stringify({
+            version: 2,
+            channels: {
+              root: [
+                {
+                  id: 'f_imp',
+                  type: 'folder',
+                  name: 'Imported',
+                  children: ['UC_IN_BACKUP'],
+                },
+              ],
+              uncategorized: [],
+            },
+            playlists: {
+              root: [
+                {
+                  id: 'fp_imp',
+                  type: 'folder',
+                  name: 'Imported PL',
+                  children: ['PL_IN_BACKUP'],
+                },
+              ],
+              uncategorized: [],
+            },
+          })
+        )
+      })
+
+      await waitFor(() => {
+        const uncatIds = latestZen.folderStructure.uncategorized.map((u) =>
+          typeof u === 'string' ? u : u.id
+        )
+        expect(uncatIds).toContain('UC_NEW_SUB')
+        expect(uncatIds).not.toContain('UC_IN_BACKUP')
+      })
+
+      act(() => {
+        latestZen.setActiveTab('playlists')
+      })
+
+      await waitFor(() => {
+        const plUncatIds = latestZen.folderStructure.uncategorized.map((u) =>
+          typeof u === 'string' ? u : u.id
+        )
+        expect(plUncatIds).toContain('PL_NEW_SUB')
+        expect(plUncatIds).not.toContain('PL_IN_BACKUP')
+      })
+    } finally {
+      confirmSpy.mockRestore()
+      alertSpy.mockRestore()
+    }
+  })
 })
