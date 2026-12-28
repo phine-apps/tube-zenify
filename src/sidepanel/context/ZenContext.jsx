@@ -617,9 +617,7 @@ export const ZenProvider = ({ children }) => {
         if (!gaiaId) return false
         const prev = userIdRef.current
         if (!prev || prev !== gaiaId) {
-          const switched = Boolean(
-            prev && !prev.startsWith('local_') && prev !== gaiaId
-          )
+          const switched = Boolean(prev && prev !== gaiaId)
           userIdRef.current = gaiaId
           setUserId(gaiaId)
           if (switched) {
@@ -691,7 +689,11 @@ export const ZenProvider = ({ children }) => {
           }
         } else {
           setPlaylists((prev) => {
-            if (accountSwitched || Object.keys(prev).length === 0) {
+            if (
+              accountSwitched ||
+              request.isComplete ||
+              Object.keys(prev).length === 0
+            ) {
               return discovered
             }
             const prevCount = Object.keys(prev).length

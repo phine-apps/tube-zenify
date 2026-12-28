@@ -726,6 +726,8 @@ describe('ZenContext & useFolderStructure Integration', () => {
     await waitFor(() => {
       expect(getByTestId('loaded').textContent).toBe('true')
       expect(latestZen.isAutoSavePaused).toBe(true)
+      // Wait until the sync-recovery useEffect has registered its onChanged listener
+      expect(syncListeners.length).toBeGreaterThanOrEqual(2)
     })
 
     // Simulate Chrome Sync completing shard delivery for GAIA_USER_1
@@ -1273,5 +1275,108 @@ describe('ZenContext & useFolderStructure Integration', () => {
       confirmSpy.mockRestore()
       alertSpy.mockRestore()
     }
+  })
+
+  it('replaces playlists when authoritative isComplete update drops count below 50%', async () => {
+    Storage.getPlaylists.mockResolvedValue({
+      PL_1: { id: 'PL_1', name: 'Playlist 1' },
+      PL_2: { id: 'PL_2', name: 'Playlist 2' },
+      PL_3: { id: 'PL_3', name: 'Playlist 3' },
+      PL_4: { id: 'PL_4', name: 'Playlist 4' },
+    })
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(Object.keys(latestZen.playlists)).toHaveLength(4)
+    })
+
+    // Non-authoritative partial update (< 50%) merges to protect existing playlists
+    act(() => {
+      messageListener({
+        action: 'PLAYLISTS_UPDATED',
+        gaiaId: 'GAIA_USER_1',
+        playlists: { PL_1: { id: 'PL_1', name: 'Playlist 1 Updated' } },
+        isComplete: false,
+      })
+    })
+    expect(Object.keys(latestZen.playlists)).toHaveLength(4)
+
+    // Authoritative complete update (< 50%) replaces cleanly so deleted playlists are removed
+    act(() => {
+      messageListener({
+        action: 'PLAYLISTS_UPDATED',
+        gaiaId: 'GAIA_USER_1',
+        playlists: { PL_1: { id: 'PL_1', name: 'Playlist 1 Only' } },
+        isComplete: true,
+      })
+    })
+    expect(Object.keys(latestZen.playlists)).toEqual(['PL_1'])
+    expect(latestZen.playlists.PL_1.name).toBe('Playlist 1 Only')
+  })
+
+  it('resets stale local fallback cache and UI state when switching from local_* to GAIA', async () => {
+    // Start with no YouTube tabs so ZenProvider falls back to local_* userId
+    chrome.tabs.query.mockResolvedValue([])
+    Storage.getFolders.mockImplementation(async (uid) => {
+      if (uid.startsWith('local_')) {
+        return {
+          root: [{ id: 'f_loc', type: 'folder', name: 'Local', children: [] }],
+          uncategorized: [],
+        }
+      }
+      return {
+        root: [{ id: 'f_gaia', type: 'folder', name: 'Gaia', children: [] }],
+        uncategorized: [],
+      }
+    })
+    Storage.getChannels.mockImplementation(async (uid) => {
+      if (uid.startsWith('local_')) {
+        return {
+          UC_L1: { id: 'UC_L1', name: 'Local 1' },
+          UC_L2: { id: 'UC_L2', name: 'Local 2' },
+          UC_L3: { id: 'UC_L3', name: 'Local 3' },
+          UC_L4: { id: 'UC_L4', name: 'Local 4' },
+        }
+      }
+      return {}
+    })
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(Object.keys(latestZen.channels)).toHaveLength(4)
+    })
+
+    act(() => {
+      latestZen.selectFolder('f_loc')
+    })
+    expect(latestZen.selectedFolderId).toBe('f_loc')
+
+    // GAIA account arrives with only 1 channel (< 50% of local cache)
+    act(() => {
+      messageListener({
+        action: 'CHANNELS_UPDATED',
+        gaiaId: 'GAIA_REAL_1',
+        channels: { UC_G1: { id: 'UC_G1', name: 'Gaia Channel 1' } },
+      })
+    })
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(Object.keys(latestZen.channels)).toEqual(['UC_G1'])
+      expect(latestZen.selectedFolderId).toBeNull()
+      expect(latestZen.folderStructure.root[0]?.id).toBe('f_gaia')
+    })
   })
 })

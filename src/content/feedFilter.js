@@ -1798,6 +1798,12 @@ export function createSubscriptionsFeedController({
     activeUserId = uid
     if (switchedAccount) {
       folderStructure = { root: [], uncategorized: [] }
+      currentFolderVideos = []
+      currentDisplayLimit = DISPLAY_PAGE_SIZE
+      loadedChannelBatchCount = 0
+      allFolderUcIds = []
+      usingFallbackMode = false
+      resetFallbackCache()
     }
 
     try {
