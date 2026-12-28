@@ -29,3 +29,7 @@ coverage
 *.sw?
 
 tube-zenify.zip
+
+# Standardize on npm (package-lock.json); ignore stray pnpm files
+pnpm-lock.yaml
+pnpm-workspace.yaml
