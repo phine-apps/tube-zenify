@@ -41,10 +41,16 @@ export function sanitizeYouTubeUrl(rawUrl) {
 export function openYouTubeUrl(url, event) {
   const safeUrl = sanitizeYouTubeUrl(url)
   if (!safeUrl) return
-  if (event?.ctrlKey || event?.metaKey || event?.button === 1) {
-    chrome.tabs.create({ url: safeUrl })
-  } else {
-    chrome.tabs.update(undefined, { url: safeUrl })
+  try {
+    const maybePromise =
+      event?.ctrlKey || event?.metaKey || event?.button === 1
+        ? chrome.tabs.create({ url: safeUrl })
+        : chrome.tabs.update(undefined, { url: safeUrl })
+    if (maybePromise && typeof maybePromise.catch === 'function') {
+      maybePromise.catch(() => {})
+    }
+  } catch (_e) {
+    // Ignore tab navigation errors
   }
 }
 

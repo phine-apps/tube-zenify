@@ -1,15 +1,16 @@
 # TubeZenify
 
-TubeZenify is a Chrome Extension that transforms your YouTube sidebar into a "Zen" interface. It allows you to organize your subscriptions into nested folders, focus on what matters, and sync your organization across devices.
+TubeZenify is a Chrome Extension that brings a "Zen" Chrome Side Panel to YouTube. It lets you organize your subscribed channels and playlists into nested folders, filter your YouTube Subscriptions feed by folder, and sync your folder structure across devices.
 
 ## Features
 
-- **Zen Interface**: A clean, distraction-free side panel replacing the default YouTube sidebar.
-- **Folder Organization**: Create nested folders and organize your channels via drag-and-drop.
-- **Inbox System**: A dedicated section for uncategorized channels to keep your folder structure clean.
-- **Dark Mode**: Automatically adapts to your system's color theme.
-- **Data Sync**: Syncs folder structure across devices (see limitations below).
-- **Import/Export**: Manually backup and transfer your folder settings.
+- **Zen Side Panel**: A clean, distraction-free Chrome Side Panel that works alongside YouTube.
+- **Channels & Playlists**: Organize both subscribed channels and created/saved playlists into nested folders via drag-and-drop, plus a Quick Access bar for Watch Later, Liked Videos, History, and All Playlists.
+- **Subscriptions Feed Filter**: Filter YouTube's Subscriptions feed (`/feed/subscriptions`) directly by any channel folder with a dedicated clean video grid.
+- **Filtering, Sorting & Batch Move**: Filter by **LIVE** or **New** status, sort by Manual, Name (A-Z), or Live & New first, customize folder colors and emoji icons, and batch-select multiple items to move at once.
+- **Preferences & Dark Mode**: Choose whether clicking a channel opens its **Home** or **Videos** tab, with automatic dark mode adapting to your system theme.
+- **Inbox System**: A dedicated Uncategorized section to keep newly subscribed channels and playlists tidy.
+- **Data Sync & Backup**: Sharded Chrome Sync across devices, plus manual JSON import/export to back up and transfer your channel and playlist folder settings.
 
 ## Permissions
 
@@ -19,11 +20,11 @@ TubeZenify is a Chrome Extension that transforms your YouTube sidebar into a "Ze
 
 ## Data Sync & Security
 
-TubeZenify leverages your browser's built-in sync capabilities (`chrome.storage.sync`) to keep your folder structure consistent across devices.
+TubeZenify leverages your browser's built-in sync capabilities (`chrome.storage.sync`, with automatic sharding to stay within per-item limits) to keep your channel and playlist folder structures consistent across devices.
 
 ### ✅ What Syncs Automatically
 
-- **Same Browser & Account**: Your folder structure syncs automatically if you use Chrome on multiple computers and are signed in with the same Google account.
+- **Same Browser & Account**: Your channel and playlist folder structures sync automatically if you use Chrome on multiple computers and are signed in with the same Google account.
   **To ensure sync works:**
   1. Open `chrome://settings/syncSetup`.
   2. Ensure **Sync is On**.
@@ -32,7 +33,7 @@ TubeZenify leverages your browser's built-in sync capabilities (`chrome.storage.
 ### ⚠️ What Does Not Sync Automatically
 
 - **Different Accounts**: Data does not sync between different Google accounts.
-- **Channel Metadata**: Channel names and icons are cached locally on each device to ensure speed and privacy. They are re-fetched when you open YouTube on that device.
+- **Channel & Playlist Metadata**: Channel names, icons, and playlist metadata are cached locally (`chrome.storage.local`) on each device to ensure speed and privacy. They are re-fetched when you open YouTube on that device.
 
 ### 🛡️ Security & Privacy
 
@@ -41,11 +42,11 @@ TubeZenify leverages your browser's built-in sync capabilities (`chrome.storage.
 
 ### 🔄 Manual Import/Export
 
-To transfer your settings between different browsers:
+To back up or transfer your channel and playlist folder settings between browsers:
 
 1. Click the **Settings (Gear)** icon in the extension header.
-2. Select **"Export Settings"** to download a JSON file.
-3. On the other browser, select **"Import Settings"** and choose the downloaded file.
+2. Select **"Export Settings"** to download a JSON file (v2 format containing both channel and playlist folders).
+3. On the other browser, select **"Import Settings"** and choose the downloaded file (legacy v1 channel-only files are also supported).
 
 ## Development
 
@@ -74,6 +75,12 @@ This project is built with React + Vite.
    npm run dev
    ```
    Keep this command running while developing. Changes to your code will be reflected in the extension automatically.
+
+5. **Run tests and linter:**
+   ```bash
+   npm test
+   npm run lint
+   ```
 
 ## Authors
 

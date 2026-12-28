@@ -452,7 +452,7 @@ export async function fetchPlaylistsFromFeed(preResolvedCreds) {
   return {}
 }
 
-const FORBIDDEN_IDS = new Set(['__proto__', 'prototype'])
+const FORBIDDEN_IDS = new Set(['__proto__', 'constructor', 'prototype'])
 
 // Helper to merge channels from multiple sources
 export function mergeChannels(fetched, scraped) {
@@ -626,11 +626,16 @@ async function gatherAllLibraryData() {
   finalPlaylists = mergePlaylists(finalPlaylists, pageContextPlaylists)
 
   const gaiaId = Identity.extractGaiaId()
-  const isLoggedIn = !!(
-    gaiaId ||
+  const masthead = document.querySelector('ytd-masthead')
+  const hasLoginButton = Boolean(
     document.querySelector(
       'ytd-masthead #buttons ytd-button-renderer a[href*="ServiceLogin"]'
-    ) === null
+    )
+  )
+  const isLoggedIn = Boolean(
+    gaiaId ||
+    Object.keys(finalChannels).length > 0 ||
+    (masthead && !hasLoginButton)
   )
 
   return {
@@ -757,21 +762,22 @@ const syncChannels = () => {
 const observer = new MutationObserver((_mutations) => {
   syncChannels()
 })
+const observedGuideNodes = new WeakSet()
 
 function startObserving() {
   const guide = document.querySelector('ytd-guide-renderer')
   const miniGuide = document.querySelector('ytd-mini-guide-renderer')
-  let started = false
 
-  if (guide) {
+  if (guide && !observedGuideNodes.has(guide)) {
     observer.observe(guide, { childList: true, subtree: true })
-    started = true
+    observedGuideNodes.add(guide)
   }
-  if (miniGuide) {
+  if (miniGuide && !observedGuideNodes.has(miniGuide)) {
     observer.observe(miniGuide, { childList: true, subtree: true })
-    started = true
+    observedGuideNodes.add(miniGuide)
   }
-  return started
+  // Keep bodyObserver active until the main guide renderer is attached
+  return Boolean(guide)
 }
 
 const bodyObserver = new MutationObserver((mutations) => {
@@ -803,6 +809,5 @@ window.addEventListener('yt-navigate-finish', () => {
   syncChannels()
 })
 
-startObserving()
 syncChannels()
 feedController.start()

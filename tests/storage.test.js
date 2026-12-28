@@ -302,4 +302,26 @@ describe('Storage Utils', () => {
     )
     expect(chrome.storage.sync.set).not.toHaveBeenCalled()
   })
+
+  it('removes legacy unsharded folder keys after sharded v2 write succeeds', async () => {
+    chrome.storage.sync.get.mockResolvedValueOnce({
+      [`${userId}_${STORAGE_KEYS.FOLDERS}`]: { root: [], uncategorized: [] },
+    })
+    await Storage.saveFolders(userId, { root: [], uncategorized: [] })
+    expect(chrome.storage.sync.remove).toHaveBeenCalledWith(
+      expect.arrayContaining([`${userId}_${STORAGE_KEYS.FOLDERS}`])
+    )
+
+    chrome.storage.sync.remove.mockClear()
+    chrome.storage.sync.get.mockResolvedValueOnce({
+      [`${userId}_${STORAGE_KEYS.PLAYLIST_FOLDERS}`]: {
+        root: [],
+        uncategorized: [],
+      },
+    })
+    await Storage.savePlaylistFolders(userId, { root: [], uncategorized: [] })
+    expect(chrome.storage.sync.remove).toHaveBeenCalledWith(
+      expect.arrayContaining([`${userId}_${STORAGE_KEYS.PLAYLIST_FOLDERS}`])
+    )
+  })
 })

@@ -696,13 +696,15 @@ export async function fetchPlaylistsPipeline({
         ? `https://www.youtube.com/feed/playlists?authuser=${encodeURIComponent(String(sessionIndex))}`
         : 'https://www.youtube.com/feed/playlists'
     const response = await fetch(feedUrl, { credentials: 'include' })
-    const text = await response.text()
-    const data = parseYtInitialData(text)
+    if (response.ok) {
+      const text = await response.text()
+      const data = parseYtInitialData(text)
 
-    if (data) {
-      const result = findPlaylistsAndContinuation(data)
-      Object.assign(allPlaylists, result.playlists)
-      continuationToken = result.continuation
+      if (data) {
+        const result = findPlaylistsAndContinuation(data)
+        Object.assign(allPlaylists, result.playlists)
+        continuationToken = result.continuation
+      }
     }
 
     // Step 2: Query FEplaylist_aggregation / FElibrary via InnerTube if initial HTML yielded nothing
@@ -775,10 +777,10 @@ export async function fetchPlaylistsPipeline({
     }
 
     // Step 4: Augment with Guide Data (sidebar playlists)
-    if (apiKey && sanitizedContext) {
+    if (safeKey && sanitizedContext) {
       try {
         const guidePlaylists = await fetchSidebarGuidePlaylists(
-          apiKey,
+          safeKey,
           sanitizedContext,
           clientVersion,
           sapisid,

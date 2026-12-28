@@ -61,7 +61,7 @@ const MainLayout = () => {
     >
       {/* Header */}
       <header className="px-5 py-3.5 bg-zen-surface/80 backdrop-blur-md border-b border-zen-border flex items-center justify-between sticky top-0 z-40 transition-shadow duration-300">
-        <h1 className="text-lg font-bold text-gray-800 tracking-tight flex items-center gap-2.5">
+        <h1 className="text-lg font-bold text-zen-text tracking-tight flex items-center gap-2.5">
           <img src={logo} alt="Logo" className="w-6 h-6 object-contain" />
           <span className="text-zen-text">TubeZenify</span>
         </h1>
@@ -180,13 +180,13 @@ const MainLayout = () => {
                   </div>
                   <div className="px-4 py-1.5">
                     {isCloudSyncActive ? (
-                      <div className="flex items-center gap-2 text-xs font-semibold text-green-600 bg-green-50 px-2 py-1.5 rounded-lg border border-green-100">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-green-700 dark:text-green-300 bg-green-50 dark:bg-green-950/50 px-2 py-1.5 rounded-lg border border-green-200 dark:border-green-800/60">
                         <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></div>
                         {chrome.i18n.getMessage('syncEnabled') ||
                           'Cloud Sync Active'}
                       </div>
                     ) : (
-                      <div className="flex items-center gap-2 text-xs font-semibold text-amber-600 bg-amber-50 px-2 py-1.5 rounded-lg border border-amber-100">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-2 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800/60">
                         <div className="w-1.5 h-1.5 rounded-full bg-amber-500"></div>
                         {chrome.i18n.getMessage('syncDisabled') ||
                           'Local Storage Only'}
@@ -267,18 +267,27 @@ const MainLayout = () => {
         <div
           className={`border-b px-4 py-4 text-sm flex flex-col items-center justify-center gap-3 text-center animate-fade-in ${
             isLoginRequired
-              ? 'bg-amber-50 border-amber-100 text-amber-900'
-              : 'bg-blue-50 border-blue-100 text-blue-900'
+              ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-100 dark:border-amber-800/60 text-amber-900 dark:text-amber-100'
+              : 'bg-blue-50 dark:bg-blue-950/50 border-blue-100 dark:border-blue-800/60 text-blue-900 dark:text-blue-100'
           }`}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center gap-2.5">
             {isConnecting ? (
-              <Loader2 size={18} className="animate-spin text-blue-600" />
+              <Loader2
+                size={18}
+                className="animate-spin text-blue-600 dark:text-blue-400"
+              />
             ) : isLoginRequired ? (
-              <AlertTriangle size={18} className="text-amber-600" />
+              <AlertTriangle
+                size={18}
+                className="text-amber-600 dark:text-amber-400"
+              />
             ) : (
-              <RefreshCw size={18} className="text-blue-600" />
+              <RefreshCw
+                size={18}
+                className="text-blue-600 dark:text-blue-400"
+              />
             )}
             <span className="font-semibold leading-tight">{errorMsg}</span>
           </div>
@@ -299,7 +308,7 @@ const MainLayout = () => {
 
               <button
                 onClick={openYouTube}
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 active:scale-95 transition-all shadow-sm"
+                className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold bg-zen-surface border border-zen-border text-zen-text hover:bg-zen-bg active:scale-95 transition-all shadow-sm"
               >
                 <Download size={12} className="rotate-180" />
                 {chrome.i18n.getMessage('actionOpenYouTube')}
@@ -313,8 +322,8 @@ const MainLayout = () => {
         <div
           className={`border-b px-4 py-2.5 text-xs flex items-center justify-between gap-2 ${
             storageWarning.error
-              ? 'bg-red-50 border-red-200 text-red-800'
-              : 'bg-yellow-50 border-yellow-200 text-yellow-800'
+              ? 'bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-800/60 text-red-800 dark:text-red-200'
+              : 'bg-yellow-50 dark:bg-yellow-950/50 border-yellow-200 dark:border-yellow-800/60 text-yellow-800 dark:text-yellow-200'
           }`}
           onClick={(e) => e.stopPropagation()}
         >

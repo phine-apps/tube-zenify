@@ -252,7 +252,7 @@
     "message": "确定要删除此文件夹吗？其中的播放列表将移至“未分类”。"
   },
   "noPlaylistsFound": {
-    "message": "尚未找到创建或保存的播放列表。（可通过上方的快速访问打开“稍后再看”和“赞过的视频”。）"
+    "message": "尚未找到创建或保存的播放列表。（可通过上方的快速访问打开“稍后观看”和“赞过的视频”。）"
   },
   "filterLive": {
     "message": "直播中"
@@ -319,6 +319,9 @@
   },
   "feedFilterNoMatches": {
     "message": "已扫描的视频中暂无匹配项。点击“加载更多”可继续查找更早的视频。"
+  },
+  "feedFilterNoMatchesAllScanned": {
+    "message": "此文件夹中未找到匹配的视频。"
   },
   "feedFilterLoadMore": {
     "message": "加载更多"

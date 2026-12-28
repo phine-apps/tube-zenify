@@ -373,7 +373,7 @@ const Folder = ({ folder }) => {
                 <Edit2 size={12} />
               </button>
               <button
-                className="p-1 hover:bg-red-50 text-gray-300 hover:text-red-500 rounded transition-all"
+                className="p-1 hover:bg-red-50 dark:hover:bg-red-950/50 text-gray-300 hover:text-red-500 rounded transition-all"
                 title={chrome.i18n.getMessage('deleteFolder') || 'Delete'}
                 onClick={(e) => {
                   e.stopPropagation()
