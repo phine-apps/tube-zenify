@@ -298,8 +298,10 @@ const FolderTree = () => {
           <div className="animate-fade-in">
             <div
               className="sticky top-0 z-10 bg-zen-bg/95 backdrop-blur-sm flex items-center gap-2 px-3 py-2 mb-2 text-zen-muted font-bold text-[11px] uppercase tracking-widest cursor-pointer hover:text-zen-accent group transition-colors border-b border-zen-border"
-              onClick={() => setIsUncategorizedOpen(!isUncategorizedOpen)}
-              onDoubleClick={() => setIsUncategorizedOpen(!isUncategorizedOpen)}
+              onClick={(e) => {
+                e.stopPropagation()
+                setIsUncategorizedOpen(!isUncategorizedOpen)
+              }}
             >
               <Inbox
                 size={14}

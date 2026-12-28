@@ -1245,7 +1245,7 @@ function createVideoCardElement(doc, video, channelsMap = {}) {
     ? video.channelId.startsWith('@')
       ? `/@${encodeURIComponent(video.channelId.slice(1))}`
       : `/channel/${encodeURIComponent(video.channelId)}`
-    : '#'
+    : ''
   const safeChannelUrl = sanitizeFeedHref(video.channelUrl, defaultChannelUrl)
 
   const thumbLink = doc.createElement('a')
@@ -1284,9 +1284,9 @@ function createVideoCardElement(doc, video, channelsMap = {}) {
     normalizeHttpsUrl(fallbackMeta?.icon) ||
     ''
   if (avatarUrl) {
-    const avatarLink = doc.createElement('a')
+    const avatarLink = doc.createElement(safeChannelUrl ? 'a' : 'span')
     avatarLink.className = 'tz-avatar-link'
-    avatarLink.href = safeChannelUrl
+    if (safeChannelUrl) avatarLink.href = safeChannelUrl
     const avatarImg = doc.createElement('img')
     avatarImg.className = 'tz-avatar-img'
     avatarImg.src = avatarUrl
@@ -1308,9 +1308,9 @@ function createVideoCardElement(doc, video, channelsMap = {}) {
 
   const displayChannel = video.channelName || fallbackMeta?.name || ''
   if (displayChannel) {
-    const channelLink = doc.createElement('a')
+    const channelLink = doc.createElement(safeChannelUrl ? 'a' : 'span')
     channelLink.className = 'tz-channel-name'
-    channelLink.href = safeChannelUrl
+    if (safeChannelUrl) channelLink.href = safeChannelUrl
     channelLink.textContent = displayChannel
     meta.appendChild(channelLink)
   }
@@ -1414,16 +1414,16 @@ export function renderFilteredFeedGrid({
         ? video.channelId.startsWith('@')
           ? `/@${encodeURIComponent(video.channelId.slice(1))}`
           : `/channel/${encodeURIComponent(video.channelId)}`
-        : '#'
+        : ''
       const safeChannelUrl = sanitizeFeedHref(
         video.channelUrl,
         defaultChannelUrl
       )
       const body = card.querySelector('.tz-card-body')
       if (body && avatarUrl && !body.querySelector('.tz-avatar-link')) {
-        const avatarLink = doc.createElement('a')
+        const avatarLink = doc.createElement(safeChannelUrl ? 'a' : 'span')
         avatarLink.className = 'tz-avatar-link'
-        avatarLink.href = safeChannelUrl
+        if (safeChannelUrl) avatarLink.href = safeChannelUrl
         const avatarImg = doc.createElement('img')
         avatarImg.className = 'tz-avatar-img'
         avatarImg.src = avatarUrl
@@ -1435,9 +1435,9 @@ export function renderFilteredFeedGrid({
       const meta = card.querySelector('.tz-card-meta')
       const displayChannel = video.channelName || fallbackMeta?.name || ''
       if (meta && displayChannel && !meta.querySelector('.tz-channel-name')) {
-        const channelLink = doc.createElement('a')
+        const channelLink = doc.createElement(safeChannelUrl ? 'a' : 'span')
         channelLink.className = 'tz-channel-name'
-        channelLink.href = safeChannelUrl
+        if (safeChannelUrl) channelLink.href = safeChannelUrl
         channelLink.textContent = displayChannel
         const statsEl = meta.querySelector('.tz-video-stats')
         if (statsEl) meta.insertBefore(channelLink, statsEl)
@@ -1518,7 +1518,10 @@ export function renderFeedFilterBar({
     bar.id = FILTER_BAR_ID
     bar.dataset.foldersKey = foldersKey
     bar.setAttribute('role', 'region')
-    bar.setAttribute('aria-label', 'TubeZenify Folder Filter')
+    bar.setAttribute(
+      'aria-label',
+      getMessage('feedFilterAriaLabel', 'TubeZenify Folder Filter')
+    )
     bar.textContent = ''
 
     const label = doc.createElement('span')
@@ -1725,6 +1728,9 @@ export function createSubscriptionsFeedController({
 
   let isLoading = false
   let scanToken = 0
+  let persistToken = 0
+  let pendingPersistCount = 0
+  let persistQueue = Promise.resolve()
 
   function resetFallbackCache() {
     fallbackVideos = []
@@ -1755,9 +1761,10 @@ export function createSubscriptionsFeedController({
     return null
   }
 
-  async function loadState() {
+  async function loadState(userIdHint = null) {
     if (!chrome?.runtime?.id) return
-    const uid = await resolveActiveUserId()
+    const gaiaId = Identity.extractGaiaId()
+    const uid = gaiaId || userIdHint || (await resolveActiveUserId())
     if (!uid) return
     activeUserId = uid
 
@@ -1993,23 +2000,34 @@ export function createSubscriptionsFeedController({
     }
   }
 
-  async function handleSelectFolder(nextFolderId) {
-    activeFolderId = nextFolderId || null
-    scanToken++
-    isLoading = false
-
-    if (activeUserId && chrome?.runtime?.id) {
-      try {
-        await Storage.saveFeedFilter(activeUserId, activeFolderId)
-      } catch (e) {
-        console.warn('TubeZenify: Failed to persist feed filter', e)
-      }
-    }
+  function handleSelectFolder(nextFolderId) {
+    const targetFolderId = nextFolderId || null
+    activeFolderId = targetFolderId
+    const myPersistToken = ++persistToken
 
     if (activeFolderId) {
       loadFolderFeed({ reset: true })
     } else {
+      scanToken++
+      isLoading = false
       renderUI()
+    }
+
+    if (activeUserId && chrome?.runtime?.id) {
+      const uid = activeUserId
+      pendingPersistCount++
+      persistQueue = persistQueue
+        .catch(() => {})
+        .then(async () => {
+          try {
+            if (myPersistToken !== persistToken) return
+            await Storage.saveFeedFilter(uid, targetFolderId)
+          } catch (e) {
+            console.warn('TubeZenify: Failed to persist feed filter', e)
+          } finally {
+            pendingPersistCount = Math.max(0, pendingPersistCount - 1)
+          }
+        })
     }
   }
 
@@ -2044,12 +2062,10 @@ export function createSubscriptionsFeedController({
   }
 
   async function applyExternalFilter(folderId, userIdHint) {
-    if (userIdHint) {
-      activeUserId = userIdHint
-    }
-    await loadState()
+    const myToken = ++scanToken
+    await loadState(userIdHint)
+    if (myToken !== scanToken) return
     activeFolderId = folderId || null
-    scanToken++
     isLoading = false
     if (activeFolderId && isSubscriptionsPage()) {
       loadFolderFeed({ reset: true })
@@ -2153,6 +2169,8 @@ export function createSubscriptionsFeedController({
             activeFolderId = null
             return
           }
+          // Ignore stale echoes while our own rapid-click persistQueue is still draining
+          if (pendingPersistCount > 0) return
           const rawNext = changes[feedFilterKey]?.newValue
           const nextFolderId =
             typeof rawNext === 'string' && rawNext ? rawNext : null

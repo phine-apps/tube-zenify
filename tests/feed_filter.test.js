@@ -1147,4 +1147,194 @@ describe('Subscriptions Feed Filter', () => {
       userId: 'GAIA_NAV',
     })
   })
+
+  it('prevents stale overwrite on rapid folder chip clicks and honors userIdHint in applyExternalFilter', async () => {
+    const { Storage } = await import('../src/utils/storage')
+
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML = `
+      <ytd-browse page-subtype="subscriptions">
+        <ytd-rich-grid-renderer><div id="contents"></div></ytd-rich-grid-renderer>
+      </ytd-browse>
+    `
+    chrome.runtime.id = 'ext-race'
+    chrome.storage.local.get.mockResolvedValue({ zen_last_user_id: 'GAIA_OLD' })
+    const getFoldersSpy = vi.spyOn(Storage, 'getFolders').mockResolvedValue({
+      root: [
+        { id: 'f1', type: 'folder', name: 'Folder A', children: ['UC_A'] },
+        { id: 'f2', type: 'folder', name: 'Folder B', children: ['UC_B'] },
+      ],
+      uncategorized: [],
+    })
+    vi.spyOn(Storage, 'getChannels').mockResolvedValue({
+      UC_A: { id: 'UC_A', name: 'Ch A' },
+      UC_B: { id: 'UC_B', name: 'Ch B' },
+    })
+    vi.spyOn(Storage, 'getFeedFilter').mockResolvedValue(null)
+
+    const savedOrder = []
+    let releaseFirstSave
+    vi.spyOn(Storage, 'saveFeedFilter').mockImplementation((uid, fid) => {
+      savedOrder.push({ uid, fid })
+      if (savedOrder.length === 1) {
+        return new Promise((resolve) => {
+          releaseFirstSave = resolve
+        })
+      }
+      return Promise.resolve()
+    })
+
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      text: async () => '<?xml version="1.0"?><feed xmlns="urn:atom"></feed>',
+    })
+
+    const controller = createSubscriptionsFeedController({ fetchImpl })
+    await controller.applyExternalFilter(null, 'GAIA_HINT')
+    // userIdHint must be used when DOM has no GAIA ID instead of stale zen_last_user_id
+    expect(getFoldersSpy).toHaveBeenCalledWith('GAIA_HINT')
+
+    const chipA = document.querySelector('button.tz-chip[data-folder-id="f1"]')
+    const chipB = document.querySelector('button.tz-chip[data-folder-id="f2"]')
+    expect(chipA).not.toBeNull()
+    expect(chipB).not.toBeNull()
+
+    // Click Folder A, let its storage write start in-flight, then rapidly click Folder B
+    chipA.click()
+    await Promise.resolve()
+    await Promise.resolve()
+    chipB.click()
+
+    releaseFirstSave?.()
+    await new Promise((r) => setTimeout(r, 40))
+
+    // Only the latest selection (f2) should remain active and persisted last
+    expect(chipB.getAttribute('aria-pressed')).toBe('true')
+    expect(chipA.getAttribute('aria-pressed')).toBe('false')
+    expect(savedOrder[savedOrder.length - 1]).toEqual({
+      uid: 'GAIA_HINT',
+      fid: 'f2',
+    })
+  })
+
+  it('renders non-clickable span instead of href="#" when both channelId and channelUrl are missing', () => {
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML =
+      '<ytd-browse page-subtype="subscriptions"><ytd-rich-grid-renderer></ytd-rich-grid-renderer></ytd-browse>'
+
+    const bar = renderFeedFilterBar({
+      doc: document,
+      folders: [{ id: 'f1', label: 'Tech', color: 'blue', icon: '' }],
+      activeFolderId: 'f1',
+      stats: { total: 1, visible: 1, hidden: 0 },
+    })
+
+    renderFilteredFeedGrid({
+      doc: document,
+      bar,
+      activeFolderId: 'f1',
+      videos: [
+        {
+          videoId: 'v_no_ch',
+          title: 'Orphan Channel Video',
+          url: '/watch?v=v_no_ch',
+          channelId: '',
+          channelName: 'Unknown Creator',
+          channelUrl: '',
+          channelAvatar: 'https://yt3.ggpht.com/avatar.jpg',
+        },
+      ],
+    })
+
+    const channelEl = document.querySelector('.tz-channel-name')
+    const avatarEl = document.querySelector('.tz-avatar-link')
+    expect(channelEl?.tagName).toBe('SPAN')
+    expect(channelEl?.getAttribute('href')).toBeNull()
+    expect(avatarEl?.tagName).toBe('SPAN')
+    expect(avatarEl?.getAttribute('href')).toBeNull()
+  })
+
+  it('ignores stale storage.onChanged echo while rapid-click persistQueue is still draining (Adversarial)', async () => {
+    const { Storage } = await import('../src/utils/storage')
+
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML = `
+      <ytd-browse page-subtype="subscriptions">
+        <ytd-rich-grid-renderer><div id="contents"></div></ytd-rich-grid-renderer>
+      </ytd-browse>
+    `
+    let storageChangedListener = null
+    chrome.runtime.id = 'ext-adv-echo'
+    chrome.storage.onChanged = {
+      addListener: vi.fn((fn) => {
+        storageChangedListener = fn
+      }),
+      removeListener: vi.fn(),
+    }
+    chrome.storage.local.get.mockResolvedValue({
+      zen_last_user_id: 'GAIA_ECHO',
+    })
+    vi.spyOn(Storage, 'getFolders').mockResolvedValue({
+      root: [
+        { id: 'f1', type: 'folder', name: 'Folder A', children: ['UC_A'] },
+        { id: 'f2', type: 'folder', name: 'Folder B', children: ['UC_B'] },
+      ],
+      uncategorized: [],
+    })
+    vi.spyOn(Storage, 'getChannels').mockResolvedValue({
+      UC_A: { id: 'UC_A', name: 'Ch A' },
+      UC_B: { id: 'UC_B', name: 'Ch B' },
+    })
+    vi.spyOn(Storage, 'getFeedFilter').mockResolvedValue(null)
+
+    let releaseFirstSave
+    let saveCalls = 0
+    vi.spyOn(Storage, 'saveFeedFilter').mockImplementation(() => {
+      saveCalls++
+      if (saveCalls === 1) {
+        return new Promise((resolve) => {
+          releaseFirstSave = resolve
+        })
+      }
+      return Promise.resolve()
+    })
+
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      text: async () => '<?xml version="1.0"?><feed xmlns="urn:atom"></feed>',
+    })
+
+    const controller = createSubscriptionsFeedController({ fetchImpl })
+    controller.start()
+    await vi.waitFor(() => {
+      expect(
+        document.querySelector('button.tz-chip[data-folder-id="f1"]')
+      ).toBeTruthy()
+    })
+
+    const chipA = document.querySelector('button.tz-chip[data-folder-id="f1"]')
+    const chipB = document.querySelector('button.tz-chip[data-folder-id="f2"]')
+
+    chipA.click()
+    await Promise.resolve()
+    await Promise.resolve()
+    chipB.click()
+
+    const fetchCountAfterB = fetchImpl.mock.calls.length
+
+    // Simulate Chrome echoing f1's write while f2 is still queued in persistQueue
+    await storageChangedListener(
+      { [`GAIA_ECHO_${STORAGE_KEYS.FEED_FILTER}`]: { newValue: 'f1' } },
+      'local'
+    )
+
+    // UI must NOT flip back to f1 or trigger a bogus refetch for f1
+    expect(chipB.getAttribute('aria-pressed')).toBe('true')
+    expect(chipA.getAttribute('aria-pressed')).toBe('false')
+    expect(fetchImpl.mock.calls.length).toBe(fetchCountAfterB)
+
+    releaseFirstSave?.()
+    await new Promise((r) => setTimeout(r, 30))
+    expect(chipB.getAttribute('aria-pressed')).toBe('true')
+  })
 })

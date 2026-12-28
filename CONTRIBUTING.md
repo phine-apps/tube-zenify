@@ -47,6 +47,11 @@ This section guides you through submitting an enhancement suggestion for TubeZen
    npm run dev
    ```
    With this running, changes you make to the source code will be automatically reflected in the extension.
+6. **Run tests and linter:**
+   ```bash
+   npm test
+   npm run lint
+   ```
 
 ## Production Build
 
@@ -58,4 +63,4 @@ The output in `dist` will be minified and optimized.
 
 ---
 
-By contributing, you agree that your contributions will be licensed under the GNU Affero General Public License v3.0 (AGPL-3.0) of the project.
+By contributing, you agree that your contributions will be licensed under the GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`) of the project.

@@ -41,7 +41,9 @@ const SearchBar = () => {
             type="button"
             onClick={() => setSearchTerm('')}
             className="absolute inset-y-0 right-0 pr-3 flex items-center text-zen-muted hover:text-zen-text transition-colors"
-            aria-label="Clear search"
+            aria-label={
+              chrome.i18n.getMessage('actionClearSearch') || 'Clear search'
+            }
           >
             <X className="h-3.5 w-3.5" />
           </button>

@@ -123,7 +123,7 @@ const MainLayout = () => {
                     >
                       {openChannelTab === 'videos'
                         ? chrome.i18n.getMessage('prefChannelTargetVideos') ||
-                          '/videos'
+                          'Videos'
                         : chrome.i18n.getMessage('prefChannelTargetHome') ||
                           'Home'}
                     </button>
@@ -221,6 +221,13 @@ const MainLayout = () => {
               reader.onload = (event) => {
                 importSettings(event.target.result)
               }
+              reader.onerror = () => {
+                const detail = reader.error?.message || 'Failed to read file'
+                alert(
+                  (chrome.i18n.getMessage('importFailed') ||
+                    'Failed to import: ') + detail
+                )
+              }
               reader.readAsText(file)
               e.target.value = ''
             }}
@@ -310,7 +317,7 @@ const MainLayout = () => {
                 onClick={openYouTube}
                 className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold bg-zen-surface border border-zen-border text-zen-text hover:bg-zen-bg active:scale-95 transition-all shadow-sm"
               >
-                <Download size={12} className="rotate-180" />
+                <ExternalLink size={12} />
                 {chrome.i18n.getMessage('actionOpenYouTube')}
               </button>
             </div>

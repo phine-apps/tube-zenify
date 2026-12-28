@@ -82,7 +82,9 @@ async function getShardedFolders(
 
   const chunkPrefix = getScopedKey(userId, `${v2KeyName}_`)
   const allSync = await chrome.storage.sync.get(null)
-  if (allSync && typeof allSync === 'object') {
+  const hasAllSyncKeys =
+    allSync && typeof allSync === 'object' && Object.keys(allSync).length > 0
+  if (hasAllSyncKeys) {
     const orphanKey = Object.keys(allSync).find(
       (k) => k.startsWith(chunkPrefix) && typeof allSync[k] === 'string'
     )
@@ -92,15 +94,15 @@ async function getShardedFolders(
       })
       return createReadErrorStructure('missing_meta')
     }
-  }
-
-  const firstChunkKey = `${chunkPrefix}0`
-  const firstChunkResult = await chrome.storage.sync.get(firstChunkKey)
-  if (typeof firstChunkResult?.[firstChunkKey] === 'string') {
-    console.error('Orphan sharded folder chunk found without metadata', {
-      firstChunkKey,
-    })
-    return createReadErrorStructure('missing_meta')
+  } else {
+    const firstChunkKey = `${chunkPrefix}0`
+    const firstChunkResult = await chrome.storage.sync.get(firstChunkKey)
+    if (typeof firstChunkResult?.[firstChunkKey] === 'string') {
+      console.error('Orphan sharded folder chunk found without metadata', {
+        firstChunkKey,
+      })
+      return createReadErrorStructure('missing_meta')
+    }
   }
 
   if (legacyKeyName) {
@@ -211,8 +213,12 @@ async function saveShardedFolders(
     storageObj[key] = chunk
   })
 
-  const size = measureSyncStorageObjectBytes(storageObj)
-  storageObj[metaKey].size = size
+  for (let pass = 0; pass < 3; pass++) {
+    const measured = measureSyncStorageObjectBytes(storageObj)
+    if (measured === storageObj[metaKey].size) break
+    storageObj[metaKey].size = measured
+  }
+  const size = storageObj[metaKey].size
   const warningThreshold = SYNC_LIMIT * 0.8
 
   const legacyKey = legacyKeyName ? getScopedKey(userId, legacyKeyName) : null

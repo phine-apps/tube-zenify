@@ -375,6 +375,22 @@
   "feedFilterLoading": {
     "message": "Scanning subscriptions...",
     "description": "Status text while scanning subscription pages in memory"
+  },
+  "actionOpenExtension": {
+    "message": "Open TubeZenify",
+    "description": "Tooltip for the browser toolbar action icon"
+  },
+  "errorFolderNameTooLong": {
+    "message": "Folder name is too long (max 200 characters).",
+    "description": "Error message when folder name exceeds 200 characters"
+  },
+  "actionClearSearch": {
+    "message": "Clear search",
+    "description": "Aria label for clearing the search input"
+  },
+  "feedFilterAriaLabel": {
+    "message": "TubeZenify Folder Filter",
+    "description": "Aria label for the Subscriptions feed folder filter bar"
   }
 }
 

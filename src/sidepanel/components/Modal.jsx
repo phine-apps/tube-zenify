@@ -23,10 +23,23 @@ const Modal = ({
   }
 
   useEffect(() => {
-    if (isOpen && !children) {
-      setTimeout(() => inputRef.current?.focus(), 100)
+    if (!isOpen) return
+    let timer = null
+    if (!children) {
+      timer = setTimeout(() => inputRef.current?.focus(), 100)
     }
-  }, [isOpen, children])
+    const handleGlobalKeyDown = (e) => {
+      if (e.isComposing || e.keyCode === 229) return
+      if (e.key === 'Escape') {
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', handleGlobalKeyDown)
+    return () => {
+      if (timer) clearTimeout(timer)
+      window.removeEventListener('keydown', handleGlobalKeyDown)
+    }
+  }, [isOpen, children, onClose])
 
   if (!isOpen) return null
 
@@ -38,15 +51,25 @@ const Modal = ({
   }
 
   const handleKeyDown = (e) => {
+    if (e.nativeEvent?.isComposing || e.isComposing || e.keyCode === 229) {
+      return
+    }
     if (e.key === 'Enter' && value.trim()) {
       handleConfirm()
     } else if (e.key === 'Escape') {
+      e.stopPropagation()
       onClose()
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
+      onClick={(e) => {
+        e.stopPropagation()
+        onClose()
+      }}
+    >
       <div
         className="w-full max-w-sm bg-zen-surface rounded-2xl shadow-2xl border border-zen-border overflow-hidden"
         onClick={(e) => e.stopPropagation()}

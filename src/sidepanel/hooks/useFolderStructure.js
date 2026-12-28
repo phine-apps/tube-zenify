@@ -501,7 +501,10 @@ export const useFolderStructure = (
       const trimmed = typeof name === 'string' ? name.trim() : ''
       if (!trimmed) return
       if (trimmed.length > 200) {
-        alert('Folder name is too long (max 200 characters).')
+        alert(
+          chrome.i18n.getMessage('errorFolderNameTooLong') ||
+            'Folder name is too long (max 200 characters).'
+        )
         return
       }
 
@@ -693,12 +696,15 @@ export const useFolderStructure = (
       const trimmed = typeof newName === 'string' ? newName.trim() : ''
       if (!trimmed) return
       if (trimmed.length > 200) {
-        alert('Folder name is too long (max 200 characters).')
+        alert(
+          chrome.i18n.getMessage('errorFolderNameTooLong') ||
+            'Folder name is too long (max 200 characters).'
+        )
         return
       }
 
       const findFolderAndParent = (nodes, parent = null) => {
-        for (const node of nodes) {
+        for (const node of nodes || []) {
           if (typeof node === 'string') continue
           if (node.type === 'folder') {
             if (node.id === folderId) {
@@ -711,22 +717,23 @@ export const useFolderStructure = (
         return null
       }
 
-      const found = findFolderAndParent(currentStructure.root)
-      if (!found) return
+      const hasDuplicateSibling = (rootNodes) => {
+        const match = findFolderAndParent(rootNodes)
+        if (!match) return { found: false, duplicate: false }
+        const siblings = match.parent ? match.parent.children || [] : rootNodes
+        const duplicate = siblings.some(
+          (sibling) =>
+            typeof sibling !== 'string' &&
+            sibling.type === 'folder' &&
+            sibling.id !== folderId &&
+            sibling.name.toLowerCase() === trimmed.toLowerCase()
+        )
+        return { found: true, duplicate }
+      }
 
-      const siblings = found.parent
-        ? found.parent.children || []
-        : currentStructure.root
-
-      const isDuplicate = siblings.some(
-        (sibling) =>
-          typeof sibling !== 'string' &&
-          sibling.type === 'folder' &&
-          sibling.id !== folderId &&
-          sibling.name.toLowerCase() === trimmed.toLowerCase()
-      )
-
-      if (isDuplicate) {
+      const initialCheck = hasDuplicateSibling(currentStructure.root)
+      if (!initialCheck.found) return
+      if (initialCheck.duplicate) {
         alert(
           chrome.i18n.getMessage('errorDuplicateFolder') ||
             'A folder with this name already exists.'
@@ -735,6 +742,9 @@ export const useFolderStructure = (
       }
 
       setFolderStructure((prev) => {
+        const latestCheck = hasDuplicateSibling(prev.root)
+        if (!latestCheck.found || latestCheck.duplicate) return prev
+
         const updateNameInTree = (nodes) => {
           return nodes.map((node) => {
             if (typeof node === 'string') return node

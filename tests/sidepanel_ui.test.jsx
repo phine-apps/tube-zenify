@@ -342,4 +342,145 @@ describe('Sidepanel UI Integration', () => {
     expect(alertSpy).toHaveBeenCalledTimes(1)
     alertSpy.mockRestore()
   })
+
+  it('ignores IME composing Enter in Modal and Folder rename, and closes Modal on backdrop click without clearing folder selection', async () => {
+    const {
+      getByText,
+      getByTitle,
+      getByPlaceholderText,
+      getByDisplayValue,
+      queryByPlaceholderText,
+      queryByText,
+    } = render(<App />)
+
+    await waitFor(() => {
+      expect(getByText('Gaming')).toBeInTheDocument()
+    })
+
+    // Select Gaming folder first
+    const gamingRow = getByText('Gaming').closest('div')
+    fireEvent.click(gamingRow)
+    expect(gamingRow.className).toContain('ring-zen-accent/50')
+
+    // Open New Folder modal
+    fireEvent.click(getByTitle('folderNew'))
+    const modalInput = getByPlaceholderText('promptNewFolderName')
+    fireEvent.change(modalInput, { target: { value: '日本語フォルダ' } })
+
+    // IME composing Enter (keyCode 229 / isComposing) must NOT submit or close modal
+    fireEvent.keyDown(modalInput, {
+      key: 'Enter',
+      isComposing: true,
+      keyCode: 229,
+    })
+    expect(getByPlaceholderText('promptNewFolderName')).toBeInTheDocument()
+    expect(queryByText('日本語フォルダ')).not.toBeInTheDocument()
+
+    // Clicking modal backdrop closes modal AND preserves selected folder
+    const backdrop = modalInput.closest('.fixed')
+    fireEvent.click(backdrop)
+    expect(
+      queryByPlaceholderText('promptNewFolderName')
+    ).not.toBeInTheDocument()
+    expect(gamingRow.className).toContain('ring-zen-accent/50')
+
+    // About modal (children-only) closes on Escape key
+    fireEvent.click(getByTitle('menuSettings'))
+    fireEvent.click(getByText('menuAbout'))
+    expect(getByText('aboutTitle')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(queryByText('aboutTitle')).not.toBeInTheDocument()
+
+    // IME composing Enter during folder rename must NOT submit rename
+    const renameButtons = document.querySelectorAll(
+      'button[title="renameFolder"]'
+    )
+    fireEvent.click(renameButtons[0])
+    const renameInput = getByDisplayValue('Gaming')
+    fireEvent.change(renameInput, { target: { value: 'ゲーム' } })
+    fireEvent.keyDown(renameInput, {
+      key: 'Enter',
+      isComposing: true,
+      keyCode: 229,
+    })
+    expect(getByDisplayValue('ゲーム')).toBeInTheDocument()
+  })
+
+  it('toggles Uncategorized header once on click without clearing selected folder', async () => {
+    const { getByText, queryByText } = render(<App />)
+
+    await waitFor(() => {
+      expect(getByText('Gaming')).toBeInTheDocument()
+      expect(getByText('Live Gamer')).toBeInTheDocument()
+    })
+
+    // Select Gaming folder
+    const gamingRow = getByText('Gaming').closest('div')
+    fireEvent.click(gamingRow)
+    expect(gamingRow.className).toContain('ring-zen-accent/50')
+
+    // Click Uncategorized header -> collapses list, does NOT clear selected folder
+    const uncatHeader = getByText('folderUncategorized').closest('div')
+    fireEvent.click(uncatHeader)
+    expect(queryByText('Live Gamer')).not.toBeInTheDocument()
+    expect(gamingRow.className).toContain('ring-zen-accent/50')
+
+    // Double-click fires no extra toggle beyond the click handler
+    fireEvent.doubleClick(uncatHeader)
+    expect(queryByText('Live Gamer')).not.toBeInTheDocument()
+  })
+
+  it('exits connecting state with Retry button if YouTube never responds within timeout', async () => {
+    vi.useFakeTimers()
+    try {
+      const { getByText } = render(<App />)
+
+      // Flush initial async mount promises
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+
+      expect(getByText('statusOpeningYouTube')).toBeInTheDocument()
+
+      await act(async () => {
+        vi.advanceTimersByTime(15000)
+      })
+
+      expect(getByText('statusConnectionFailedDetail')).toBeInTheDocument()
+      expect(getByText('actionRetry')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('invokes Modal onClose only once on Escape inside input and ignores Escape during IME composition (Adversarial)', async () => {
+    const { default: Modal } = await import('../src/sidepanel/components/Modal')
+    const onClose = vi.fn()
+    const onConfirm = vi.fn()
+
+    const { getByPlaceholderText } = render(
+      <Modal
+        isOpen={true}
+        onClose={onClose}
+        onConfirm={onConfirm}
+        title="Test Modal"
+        placeholder="Type here"
+      />
+    )
+
+    const input = getByPlaceholderText('Type here')
+
+    // Escape while IME is composing must NOT close the modal
+    fireEvent.keyDown(input, {
+      key: 'Escape',
+      isComposing: true,
+      keyCode: 229,
+    })
+    expect(onClose).not.toHaveBeenCalled()
+
+    // Normal Escape inside input must invoke onClose exactly once (no double call from window listener)
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
 })

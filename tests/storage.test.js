@@ -324,4 +324,38 @@ describe('Storage Utils', () => {
       expect.arrayContaining([`${userId}_${STORAGE_KEYS.PLAYLIST_FOLDERS}`])
     )
   })
+
+  it('records exact serialized UTF-8 byte size in meta.size and skips redundant first-chunk read when sync is populated', async () => {
+    const folders = {
+      root: [
+        { id: 'f1', type: 'folder', name: '日本語テスト', children: ['UC_1'] },
+      ],
+      uncategorized: [],
+    }
+    const result = await Storage.saveFolders(userId, folders)
+    const savedPayload = chrome.storage.sync.set.mock.calls[0][0]
+    const metaKey = `${userId}_${STORAGE_KEYS.FOLDERS_META}`
+
+    const encoder = new TextEncoder()
+    let exactBytes = 0
+    for (const [k, v] of Object.entries(savedPayload)) {
+      exactBytes +=
+        encoder.encode(k).length + encoder.encode(JSON.stringify(v)).length
+    }
+    expect(savedPayload[metaKey].size).toBe(exactBytes)
+    expect(result.size).toBe(exactBytes)
+
+    chrome.storage.sync.get.mockReset()
+    chrome.storage.sync.get.mockImplementation(async (keys) => {
+      if (keys === null) {
+        return { other_user_zen_folders_meta: { chunks: 1, size: 50 } }
+      }
+      return {}
+    })
+    const loaded = await Storage.getFolders(userId)
+    expect(loaded).toEqual({ root: [], uncategorized: [] })
+    expect(chrome.storage.sync.get).not.toHaveBeenCalledWith(
+      `${userId}_${STORAGE_KEYS.FOLDERS_V2}_0`
+    )
+  })
 })
