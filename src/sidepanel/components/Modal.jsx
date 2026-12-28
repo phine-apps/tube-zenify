@@ -57,6 +57,7 @@ const Modal = ({
     if (e.key === 'Enter' && value.trim()) {
       handleConfirm()
     } else if (e.key === 'Escape') {
+      e.stopPropagation()
       onClose()
     }
   }

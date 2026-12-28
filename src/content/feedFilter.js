@@ -1729,6 +1729,7 @@ export function createSubscriptionsFeedController({
   let isLoading = false
   let scanToken = 0
   let persistToken = 0
+  let pendingPersistCount = 0
   let persistQueue = Promise.resolve()
 
   function resetFallbackCache() {
@@ -2014,14 +2015,17 @@ export function createSubscriptionsFeedController({
 
     if (activeUserId && chrome?.runtime?.id) {
       const uid = activeUserId
+      pendingPersistCount++
       persistQueue = persistQueue
         .catch(() => {})
         .then(async () => {
-          if (myPersistToken !== persistToken) return
           try {
+            if (myPersistToken !== persistToken) return
             await Storage.saveFeedFilter(uid, targetFolderId)
           } catch (e) {
             console.warn('TubeZenify: Failed to persist feed filter', e)
+          } finally {
+            pendingPersistCount = Math.max(0, pendingPersistCount - 1)
           }
         })
     }
@@ -2165,6 +2169,8 @@ export function createSubscriptionsFeedController({
             activeFolderId = null
             return
           }
+          // Ignore stale echoes while our own rapid-click persistQueue is still draining
+          if (pendingPersistCount > 0) return
           const rawNext = changes[feedFilterKey]?.newValue
           const nextFolderId =
             typeof rawNext === 'string' && rawNext ? rawNext : null

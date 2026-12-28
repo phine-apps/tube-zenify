@@ -453,4 +453,34 @@ describe('Sidepanel UI Integration', () => {
       vi.useRealTimers()
     }
   })
+
+  it('invokes Modal onClose only once on Escape inside input and ignores Escape during IME composition (Adversarial)', async () => {
+    const { default: Modal } = await import('../src/sidepanel/components/Modal')
+    const onClose = vi.fn()
+    const onConfirm = vi.fn()
+
+    const { getByPlaceholderText } = render(
+      <Modal
+        isOpen={true}
+        onClose={onClose}
+        onConfirm={onConfirm}
+        title="Test Modal"
+        placeholder="Type here"
+      />
+    )
+
+    const input = getByPlaceholderText('Type here')
+
+    // Escape while IME is composing must NOT close the modal
+    fireEvent.keyDown(input, {
+      key: 'Escape',
+      isComposing: true,
+      keyCode: 229,
+    })
+    expect(onClose).not.toHaveBeenCalled()
+
+    // Normal Escape inside input must invoke onClose exactly once (no double call from window listener)
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
 })
