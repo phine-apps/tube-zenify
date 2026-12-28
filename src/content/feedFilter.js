@@ -1725,6 +1725,8 @@ export function createSubscriptionsFeedController({
 
   let isLoading = false
   let scanToken = 0
+  let persistToken = 0
+  let persistQueue = Promise.resolve()
 
   function resetFallbackCache() {
     fallbackVideos = []
@@ -1755,9 +1757,10 @@ export function createSubscriptionsFeedController({
     return null
   }
 
-  async function loadState() {
+  async function loadState(userIdHint = null) {
     if (!chrome?.runtime?.id) return
-    const uid = await resolveActiveUserId()
+    const gaiaId = Identity.extractGaiaId()
+    const uid = gaiaId || userIdHint || (await resolveActiveUserId())
     if (!uid) return
     activeUserId = uid
 
@@ -1993,23 +1996,31 @@ export function createSubscriptionsFeedController({
     }
   }
 
-  async function handleSelectFolder(nextFolderId) {
-    activeFolderId = nextFolderId || null
-    scanToken++
-    isLoading = false
-
-    if (activeUserId && chrome?.runtime?.id) {
-      try {
-        await Storage.saveFeedFilter(activeUserId, activeFolderId)
-      } catch (e) {
-        console.warn('TubeZenify: Failed to persist feed filter', e)
-      }
-    }
+  function handleSelectFolder(nextFolderId) {
+    const targetFolderId = nextFolderId || null
+    activeFolderId = targetFolderId
+    const myPersistToken = ++persistToken
 
     if (activeFolderId) {
       loadFolderFeed({ reset: true })
     } else {
+      scanToken++
+      isLoading = false
       renderUI()
+    }
+
+    if (activeUserId && chrome?.runtime?.id) {
+      const uid = activeUserId
+      persistQueue = persistQueue
+        .catch(() => {})
+        .then(async () => {
+          if (myPersistToken !== persistToken) return
+          try {
+            await Storage.saveFeedFilter(uid, targetFolderId)
+          } catch (e) {
+            console.warn('TubeZenify: Failed to persist feed filter', e)
+          }
+        })
     }
   }
 
@@ -2044,12 +2055,10 @@ export function createSubscriptionsFeedController({
   }
 
   async function applyExternalFilter(folderId, userIdHint) {
-    if (userIdHint) {
-      activeUserId = userIdHint
-    }
-    await loadState()
+    const myToken = ++scanToken
+    await loadState(userIdHint)
+    if (myToken !== scanToken) return
     activeFolderId = folderId || null
-    scanToken++
     isLoading = false
     if (activeFolderId && isSubscriptionsPage()) {
       loadFolderFeed({ reset: true })

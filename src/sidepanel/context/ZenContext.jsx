@@ -627,6 +627,20 @@ export const ZenProvider = ({ children }) => {
     chrome.runtime.sendMessage({ action: 'START_SCRAPE' })
   }, [])
 
+  // Prevent infinite connecting spinner if YouTube tab is closed or fails to respond
+  useEffect(() => {
+    if (!isConnecting) return
+    const timer = setTimeout(() => {
+      setIsConnecting(false)
+      setErrorMsg(
+        chrome.i18n.getMessage('statusConnectionFailedDetail') ||
+          chrome.i18n.getMessage('statusConnectionFailed') ||
+          'Connection failed. Please check if YouTube is open.'
+      )
+    }, 15000)
+    return () => clearTimeout(timer)
+  }, [isConnecting])
+
   // Keep activeFeedFolderId synced when user clicks filter chips directly on YouTube
   useEffect(() => {
     if (!userId || !chrome?.storage?.onChanged?.addListener) return

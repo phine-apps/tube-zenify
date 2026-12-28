@@ -405,4 +405,52 @@ describe('Sidepanel UI Integration', () => {
     })
     expect(getByDisplayValue('ゲーム')).toBeInTheDocument()
   })
+
+  it('toggles Uncategorized header once on click without clearing selected folder', async () => {
+    const { getByText, queryByText } = render(<App />)
+
+    await waitFor(() => {
+      expect(getByText('Gaming')).toBeInTheDocument()
+      expect(getByText('Live Gamer')).toBeInTheDocument()
+    })
+
+    // Select Gaming folder
+    const gamingRow = getByText('Gaming').closest('div')
+    fireEvent.click(gamingRow)
+    expect(gamingRow.className).toContain('ring-zen-accent/50')
+
+    // Click Uncategorized header -> collapses list, does NOT clear selected folder
+    const uncatHeader = getByText('folderUncategorized').closest('div')
+    fireEvent.click(uncatHeader)
+    expect(queryByText('Live Gamer')).not.toBeInTheDocument()
+    expect(gamingRow.className).toContain('ring-zen-accent/50')
+
+    // Double-click fires no extra toggle beyond the click handler
+    fireEvent.doubleClick(uncatHeader)
+    expect(queryByText('Live Gamer')).not.toBeInTheDocument()
+  })
+
+  it('exits connecting state with Retry button if YouTube never responds within timeout', async () => {
+    vi.useFakeTimers()
+    try {
+      const { getByText } = render(<App />)
+
+      // Flush initial async mount promises
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+
+      expect(getByText('statusOpeningYouTube')).toBeInTheDocument()
+
+      await act(async () => {
+        vi.advanceTimersByTime(15000)
+      })
+
+      expect(getByText('statusConnectionFailedDetail')).toBeInTheDocument()
+      expect(getByText('actionRetry')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

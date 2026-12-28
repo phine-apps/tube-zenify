@@ -1147,4 +1147,73 @@ describe('Subscriptions Feed Filter', () => {
       userId: 'GAIA_NAV',
     })
   })
+
+  it('prevents stale overwrite on rapid folder chip clicks and honors userIdHint in applyExternalFilter', async () => {
+    const { Storage } = await import('../src/utils/storage')
+
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML = `
+      <ytd-browse page-subtype="subscriptions">
+        <ytd-rich-grid-renderer><div id="contents"></div></ytd-rich-grid-renderer>
+      </ytd-browse>
+    `
+    chrome.runtime.id = 'ext-race'
+    chrome.storage.local.get.mockResolvedValue({ zen_last_user_id: 'GAIA_OLD' })
+    const getFoldersSpy = vi.spyOn(Storage, 'getFolders').mockResolvedValue({
+      root: [
+        { id: 'f1', type: 'folder', name: 'Folder A', children: ['UC_A'] },
+        { id: 'f2', type: 'folder', name: 'Folder B', children: ['UC_B'] },
+      ],
+      uncategorized: [],
+    })
+    vi.spyOn(Storage, 'getChannels').mockResolvedValue({
+      UC_A: { id: 'UC_A', name: 'Ch A' },
+      UC_B: { id: 'UC_B', name: 'Ch B' },
+    })
+    vi.spyOn(Storage, 'getFeedFilter').mockResolvedValue(null)
+
+    const savedOrder = []
+    let releaseFirstSave
+    vi.spyOn(Storage, 'saveFeedFilter').mockImplementation((uid, fid) => {
+      savedOrder.push({ uid, fid })
+      if (savedOrder.length === 1) {
+        return new Promise((resolve) => {
+          releaseFirstSave = resolve
+        })
+      }
+      return Promise.resolve()
+    })
+
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      text: async () => '<?xml version="1.0"?><feed xmlns="urn:atom"></feed>',
+    })
+
+    const controller = createSubscriptionsFeedController({ fetchImpl })
+    await controller.applyExternalFilter(null, 'GAIA_HINT')
+    // userIdHint must be used when DOM has no GAIA ID instead of stale zen_last_user_id
+    expect(getFoldersSpy).toHaveBeenCalledWith('GAIA_HINT')
+
+    const chipA = document.querySelector('button.tz-chip[data-folder-id="f1"]')
+    const chipB = document.querySelector('button.tz-chip[data-folder-id="f2"]')
+    expect(chipA).not.toBeNull()
+    expect(chipB).not.toBeNull()
+
+    // Click Folder A, let its storage write start in-flight, then rapidly click Folder B
+    chipA.click()
+    await Promise.resolve()
+    await Promise.resolve()
+    chipB.click()
+
+    releaseFirstSave?.()
+    await new Promise((r) => setTimeout(r, 40))
+
+    // Only the latest selection (f2) should remain active and persisted last
+    expect(chipB.getAttribute('aria-pressed')).toBe('true')
+    expect(chipA.getAttribute('aria-pressed')).toBe('false')
+    expect(savedOrder[savedOrder.length - 1]).toEqual({
+      uid: 'GAIA_HINT',
+      fid: 'f2',
+    })
+  })
 })
