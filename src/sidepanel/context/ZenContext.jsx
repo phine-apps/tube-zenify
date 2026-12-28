@@ -317,10 +317,14 @@ export const ZenProvider = ({ children }) => {
         })
 
         if (!channelReadError) {
-          setChannelStructure(savedChannelsStruct || EMPTY_STRUCTURE())
+          const loadedChannels = savedChannelsStruct || EMPTY_STRUCTURE()
+          lastSavedChannelsJsonRef.current = JSON.stringify(loadedChannels)
+          setChannelStructure(loadedChannels)
         }
         if (!playlistReadError) {
-          setPlaylistStructure(savedPlaylistsStruct || EMPTY_STRUCTURE())
+          const loadedPlaylists = savedPlaylistsStruct || EMPTY_STRUCTURE()
+          lastSavedPlaylistsJsonRef.current = JSON.stringify(loadedPlaylists)
+          setPlaylistStructure(loadedPlaylists)
         }
 
         if (channelReadError || playlistReadError) {
@@ -414,14 +418,19 @@ export const ZenProvider = ({ children }) => {
   )
 
   const lastSizesRef = useRef({ ch: 0, pl: 0 })
+  const lastSavedChannelsJsonRef = useRef(null)
+  const lastSavedPlaylistsJsonRef = useRef(null)
 
-  // Auto-save channel folder structure
+  // Auto-save channel folder structure (only when actually changed)
   useEffect(() => {
     if (!isLoaded || !userId || isMigrating || autoSavePaused.channels) return
+    const serialized = JSON.stringify(channelStructure)
+    if (serialized === lastSavedChannelsJsonRef.current) return
 
     const save = async () => {
       try {
         const result = await Storage.saveFolders(userId, channelStructure)
+        lastSavedChannelsJsonRef.current = serialized
         const totalSize =
           typeof result?.totalSize === 'number'
             ? result.totalSize
@@ -448,9 +457,11 @@ export const ZenProvider = ({ children }) => {
     updateStorageWarningFromTotal,
   ])
 
-  // Auto-save playlist folder structure
+  // Auto-save playlist folder structure (only when actually changed)
   useEffect(() => {
     if (!isLoaded || !userId || isMigrating || autoSavePaused.playlists) return
+    const serialized = JSON.stringify(playlistStructure)
+    if (serialized === lastSavedPlaylistsJsonRef.current) return
 
     const save = async () => {
       try {
@@ -458,6 +469,7 @@ export const ZenProvider = ({ children }) => {
           userId,
           playlistStructure
         )
+        lastSavedPlaylistsJsonRef.current = serialized
         const totalSize =
           typeof result?.totalSize === 'number'
             ? result.totalSize
@@ -526,6 +538,8 @@ export const ZenProvider = ({ children }) => {
           setUserId(gaiaId)
           if (switched) {
             lastSizesRef.current = { ch: 0, pl: 0 }
+            lastSavedChannelsJsonRef.current = null
+            lastSavedPlaylistsJsonRef.current = null
             setLoadedUserId(null)
             setChannelStructure(EMPTY_STRUCTURE())
             setPlaylistStructure(EMPTY_STRUCTURE())
@@ -583,17 +597,25 @@ export const ZenProvider = ({ children }) => {
         if (accountSwitched) {
           setChannels({})
         }
-        setPlaylists((prev) => {
-          if (accountSwitched || Object.keys(prev).length === 0) {
+        if (request.isComplete && Object.keys(discovered).length === 0) {
+          setPlaylists({})
+          const uid = request.gaiaId || userIdRef.current
+          if (uid) {
+            Storage.savePlaylists(uid, {}).catch(() => {})
+          }
+        } else {
+          setPlaylists((prev) => {
+            if (accountSwitched || Object.keys(prev).length === 0) {
+              return discovered
+            }
+            const prevCount = Object.keys(prev).length
+            const nextCount = Object.keys(discovered).length
+            if (nextCount < prevCount * 0.5) {
+              return { ...prev, ...discovered }
+            }
             return discovered
-          }
-          const prevCount = Object.keys(prev).length
-          const nextCount = Object.keys(discovered).length
-          if (nextCount < prevCount * 0.5) {
-            return { ...prev, ...discovered }
-          }
-          return discovered
-        })
+          })
+        }
       } else if (request.action === 'CONNECTION_ERROR') {
         setErrorMsg(
           request.error || chrome.i18n.getMessage('statusConnectionFailed')
@@ -919,6 +941,9 @@ export const ZenProvider = ({ children }) => {
                 uncategorized: parsed.channels.uncategorized || [],
               })
               setAutoSavePaused((prev) => ({ ...prev, channels: false }))
+              if (activeFeedFolderId) {
+                clearFeedFilter()
+              }
             }
             if (hasV2Playlists) {
               setPlaylistStructure({
@@ -927,6 +952,7 @@ export const ZenProvider = ({ children }) => {
               })
               setAutoSavePaused((prev) => ({ ...prev, playlists: false }))
             }
+            setSelectedFolderId(null)
             alert(
               chrome.i18n.getMessage('importSuccess') || 'Import successful!'
             )
@@ -956,6 +982,10 @@ export const ZenProvider = ({ children }) => {
             uncategorized: parsed.uncategorized || [],
           })
           setAutoSavePaused((prev) => ({ ...prev, channels: false }))
+          setSelectedFolderId(null)
+          if (activeFeedFolderId) {
+            clearFeedFilter()
+          }
           alert(chrome.i18n.getMessage('importSuccess') || 'Import successful!')
         }
       } catch (e) {
@@ -966,7 +996,7 @@ export const ZenProvider = ({ children }) => {
         )
       }
     },
-    [channelStructure, playlistStructure]
+    [channelStructure, playlistStructure, activeFeedFolderId, clearFeedFilter]
   )
 
   const filteredStructure = useMemo(

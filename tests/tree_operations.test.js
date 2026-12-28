@@ -278,4 +278,50 @@ describe('Batch Move & Folder Appearance', () => {
     expect(moved.root[0].children[0].children).toEqual(['UC_1', 'UC_2'])
     expect(moved.uncategorized).toEqual([])
   })
+
+  it('rejects dropping a leaf item before/after a root-level folder instead of kicking it to uncategorized', () => {
+    const tree = {
+      root: [
+        {
+          id: 'f_parent',
+          type: 'folder',
+          name: 'Parent',
+          children: [
+            {
+              id: 'f_child',
+              type: 'folder',
+              name: 'Child',
+              children: ['UC_1'],
+            },
+          ],
+        },
+        {
+          id: 'f_other',
+          type: 'folder',
+          name: 'Other',
+          children: [],
+        },
+      ],
+      uncategorized: [],
+    }
+
+    // Dropping a categorized leaf before/after a root folder must roll back cleanly
+    expect(moveItemInTree(tree, 'UC_1', 'f_other', 'before', 'channel')).toBe(
+      tree
+    )
+    expect(moveItemInTree(tree, 'UC_1', 'f_other', 'after', 'channel')).toBe(
+      tree
+    )
+
+    // Dropping a leaf before/after a nested subfolder (depth > 0) is still allowed
+    const movedNested = moveItemInTree(
+      tree,
+      'UC_1',
+      'f_child',
+      'before',
+      'channel'
+    )
+    expect(movedNested.root[0].children[0]).toBe('UC_1')
+    expect(movedNested.root[0].children[1].id).toBe('f_child')
+  })
 })

@@ -339,7 +339,7 @@ export const Storage = {
    * Save channel folder structure to sync storage with sharding
    * @param {string} userId
    * @param {Object} folders Folder structure
-   * @returns {Promise<{saved: boolean, size: number, warning: boolean}>}
+   * @returns {Promise<{saved: boolean, size: number, totalSize: number, warning: boolean}>}
    */
   saveFolders(userId, folders) {
     return saveShardedFolders(
@@ -356,7 +356,7 @@ export const Storage = {
    * Save playlist folder structure to sync storage with sharding
    * @param {string} userId
    * @param {Object} folders Playlist folder structure
-   * @returns {Promise<{saved: boolean, size: number, warning: boolean}>}
+   * @returns {Promise<{saved: boolean, size: number, totalSize: number, warning: boolean}>}
    */
   savePlaylistFolders(userId, folders) {
     return saveShardedFolders(

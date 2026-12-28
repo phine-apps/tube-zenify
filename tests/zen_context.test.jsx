@@ -671,6 +671,15 @@ describe('ZenContext & useFolderStructure Integration', () => {
       expect(latestZen.storageWarning?.error).toBe(true)
     })
 
+    // Mutate playlist folders so a real playlist auto-save fires
+    act(() => {
+      latestZen.setActiveTab('playlists')
+    })
+    await waitFor(() => expect(latestZen.activeTab).toBe('playlists'))
+    act(() => {
+      latestZen.createFolder('Podcasts')
+    })
+
     // Wait past the 500ms playlist auto-save debounce
     await act(async () => {
       await new Promise((r) => setTimeout(r, 650))
@@ -873,5 +882,125 @@ describe('ZenContext & useFolderStructure Integration', () => {
         size: 90000,
       })
     )
+  })
+
+  it('does not trigger redundant sync auto-saves on initial mount when structures are unchanged', async () => {
+    Storage.getFolders.mockResolvedValue({
+      root: [{ id: 'f_1', type: 'folder', name: 'Tech', children: [] }],
+      uncategorized: [],
+    })
+    Storage.getPlaylistFolders.mockResolvedValue({
+      root: [{ id: 'f_pl', type: 'folder', name: 'Music', children: [] }],
+      uncategorized: [],
+    })
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => expect(getByTestId('loaded').textContent).toBe('true'))
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 650))
+    })
+
+    expect(Storage.saveFolders).not.toHaveBeenCalled()
+    expect(Storage.savePlaylistFolders).not.toHaveBeenCalled()
+  })
+
+  it('clears selectedFolderId and activeFeedFolderId when importing settings', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    const saveFeedFilterSpy = vi
+      .spyOn(Storage, 'saveFeedFilter')
+      .mockResolvedValue(undefined)
+    vi.spyOn(Storage, 'getFeedFilter').mockResolvedValue('f_old')
+    Storage.getFolders.mockResolvedValue({
+      root: [{ id: 'f_old', type: 'folder', name: 'Old', children: [] }],
+      uncategorized: [],
+    })
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(latestZen.activeFeedFolderId).toBe('f_old')
+    })
+
+    act(() => {
+      latestZen.selectFolder('f_old')
+    })
+    expect(latestZen.selectedFolderId).toBe('f_old')
+
+    saveFeedFilterSpy.mockClear()
+    act(() => {
+      latestZen.importSettings(
+        JSON.stringify({
+          version: 2,
+          channels: {
+            root: [{ id: 'f_new', type: 'folder', name: 'New', children: [] }],
+            uncategorized: [],
+          },
+        })
+      )
+    })
+
+    await waitFor(() => {
+      expect(latestZen.selectedFolderId).toBeNull()
+      expect(latestZen.activeFeedFolderId).toBeNull()
+      expect(latestZen.folderStructure.root[0]?.id).toBe('f_new')
+    })
+    expect(saveFeedFilterSpy).toHaveBeenCalledWith('GAIA_USER_1', null)
+
+    confirmSpy.mockRestore()
+    alertSpy.mockRestore()
+  })
+
+  it('clears cached playlists when an authoritative empty PLAYLISTS_UPDATED arrives', async () => {
+    Storage.getPlaylists.mockResolvedValue({
+      PL_OLD: { id: 'PL_OLD', name: 'Deleted Playlist' },
+    })
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+      expect(Object.keys(latestZen.playlists)).toEqual(['PL_OLD'])
+    })
+
+    // Non-authoritative empty update must NOT wipe cached playlists
+    act(() => {
+      messageListener({
+        action: 'PLAYLISTS_UPDATED',
+        gaiaId: 'GAIA_USER_1',
+        playlists: {},
+        isComplete: false,
+      })
+    })
+    expect(Object.keys(latestZen.playlists)).toEqual(['PL_OLD'])
+
+    // Authoritative empty update MUST clear stale playlists and persist {}
+    act(() => {
+      messageListener({
+        action: 'PLAYLISTS_UPDATED',
+        gaiaId: 'GAIA_USER_1',
+        playlists: {},
+        isComplete: true,
+      })
+    })
+    await waitFor(() => {
+      expect(Object.keys(latestZen.playlists)).toEqual([])
+    })
+    expect(Storage.savePlaylists).toHaveBeenCalledWith('GAIA_USER_1', {})
   })
 })

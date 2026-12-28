@@ -21,7 +21,7 @@ const isLeafNode = (node) =>
   node?.type === 'channel' ||
   node?.type === 'playlist'
 
-const Folder = ({ folder }) => {
+const Folder = ({ folder, depth = 0 }) => {
   const {
     moveItem,
     renameFolder,
@@ -29,6 +29,7 @@ const Folder = ({ folder }) => {
     deleteFolder,
     items,
     activeTab,
+    sortBy,
     selectedFolderId,
     selectFolder,
     toggleFolder,
@@ -152,6 +153,13 @@ const Folder = ({ folder }) => {
           return
         }
 
+        const allowSiblingReorder =
+          sortBy === 'manual' && (depth > 0 || item.type === ItemTypes.FOLDER)
+        if (!allowSiblingReorder) {
+          setDropPosition('inside')
+          return
+        }
+
         const clientOffset = monitor.getClientOffset()
         if (!clientOffset) return
         const hoverBoundingRect = dropRef.current.getBoundingClientRect()
@@ -171,15 +179,19 @@ const Folder = ({ folder }) => {
         if (monitor.didDrop()) return
         if (item.id === folder.id) return
         if (!dropRef.current) return
-        const clientOffset = monitor.getClientOffset()
-        if (!clientOffset) return
-        const hoverBoundingRect = dropRef.current.getBoundingClientRect()
-        const hoverClientY = clientOffset.y - hoverBoundingRect.top
-        const height = hoverBoundingRect.bottom - hoverBoundingRect.top
 
+        const allowSiblingReorder =
+          sortBy === 'manual' && (depth > 0 || item.type === ItemTypes.FOLDER)
         let pos = 'inside'
-        if (hoverClientY < height * 0.25) pos = 'before'
-        else if (hoverClientY > height * 0.75) pos = 'after'
+        if (allowSiblingReorder) {
+          const clientOffset = monitor.getClientOffset()
+          if (!clientOffset) return
+          const hoverBoundingRect = dropRef.current.getBoundingClientRect()
+          const hoverClientY = clientOffset.y - hoverBoundingRect.top
+          const height = hoverBoundingRect.bottom - hoverBoundingRect.top
+          if (hoverClientY < height * 0.25) pos = 'before'
+          else if (hoverClientY > height * 0.75) pos = 'after'
+        }
 
         moveItem(item.id, folder.id, pos)
         setDropPosition(null)
@@ -188,7 +200,7 @@ const Folder = ({ folder }) => {
         isOver: monitor.isOver({ shallow: true }),
       }),
     }),
-    [folder.id, moveItem]
+    [folder.id, moveItem, sortBy, depth]
   )
 
   const combinedRef = (node) => {
@@ -483,7 +495,9 @@ const Folder = ({ folder }) => {
                 : null
 
             if (type === 'folder' && childFolder) {
-              return <Folder key={childId} folder={childFolder} />
+              return (
+                <Folder key={childId} folder={childFolder} depth={depth + 1} />
+              )
             } else {
               return <ChannelItem key={childId} id={childId} />
             }

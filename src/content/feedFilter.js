@@ -1345,7 +1345,12 @@ export function renderFilteredFeedGrid({
 }) {
   const existingView = doc.getElementById(FILTERED_VIEW_ID)
 
-  if (!activeFolderId || !bar || !bar.isConnected) {
+  if (
+    !activeFolderId ||
+    !bar ||
+    !bar.isConnected ||
+    (!isLoading && videos.length === 0)
+  ) {
     existingView?.remove()
     return null
   }

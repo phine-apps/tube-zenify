@@ -7,7 +7,6 @@ export const STORAGE_KEYS = {
   PLAYLIST_FOLDERS_V2: 'zen_playlist_folders_v2', // Sharded chunks
   PLAYLIST_FOLDERS_META: 'zen_playlist_folders_meta', // Sharding metadata
   PLAYLISTS: 'zen_playlists',
-  LAST_SYNC: 'zen_last_sync',
   FEED_FILTER: 'zen_feed_filter',
 }
 

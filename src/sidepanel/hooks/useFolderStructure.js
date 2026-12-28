@@ -403,7 +403,7 @@ export function moveItemInTree(
     newRoot.push(itemToInsert)
     inserted = true
   } else {
-    const insertIntoTree = (nodes) => {
+    const insertIntoTree = (nodes, depth = 0) => {
       const result = []
       for (let i = 0; i < nodes.length; i++) {
         const node = nodes[i]
@@ -413,6 +413,12 @@ export function moveItemInTree(
           nodeId === targetId &&
           (position === 'before' || position === 'after')
         ) {
+          // Do not insert a leaf item at root level (before/after a root folder),
+          // otherwise sanitization would silently kick it into uncategorized.
+          if (depth === 0 && isItemLeaf(itemToInsert)) {
+            result.push(node)
+            continue
+          }
           inserted = true
           if (position === 'before') {
             result.push(itemToInsert)
@@ -442,7 +448,7 @@ export function moveItemInTree(
         if (typeof node !== 'string' && node.type === 'folder') {
           result.push({
             ...node,
-            children: insertIntoTree(node.children || []),
+            children: insertIntoTree(node.children || [], depth + 1),
           })
         } else {
           result.push(node)

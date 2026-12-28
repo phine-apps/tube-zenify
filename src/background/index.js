@@ -6,6 +6,7 @@ import {
   buildSanitizedContext,
   parseYtInitialData,
   sanitizeApiKey,
+  PLAYLIST_FETCH_AUTHORITATIVE,
 } from './library.js'
 import { Storage } from '../utils/storage.js'
 
@@ -249,7 +250,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       }
     )
       .then((playlists) => {
-        sendResponse({ playlists })
+        sendResponse({
+          playlists,
+          isComplete: Boolean(playlists?.[PLAYLIST_FETCH_AUTHORITATIVE]),
+        })
       })
       .catch((error) => {
         sendResponse({ error: error.message || 'Failed to fetch playlists' })
@@ -435,11 +439,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                 })
                 if (
                   response.playlists &&
-                  Object.keys(response.playlists).length > 0
+                  (Object.keys(response.playlists).length > 0 ||
+                    response.playlistsAuthoritative)
                 ) {
                   safeSendRuntimeMessage({
                     action: 'PLAYLISTS_UPDATED',
                     playlists: response.playlists,
+                    isComplete: Boolean(response.playlistsAuthoritative),
                     gaiaId: response.gaiaId,
                     source: 'tab',
                   })
