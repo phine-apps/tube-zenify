@@ -969,15 +969,15 @@ export const ZenProvider = ({ children }) => {
     const data = JSON.stringify(payload, null, 2)
     const blob = new Blob([data], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
+    const now = new Date()
+    const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
     const a = document.createElement('a')
     a.href = url
-    a.download = `tubezenify_folders_${new Date()
-      .toISOString()
-      .slice(0, 10)}.json`
+    a.download = `tubezenify_folders_${localDate}.json`
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
-    URL.revokeObjectURL(url)
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }, [channelStructure, playlistStructure])
 
   const importSettings = useCallback(

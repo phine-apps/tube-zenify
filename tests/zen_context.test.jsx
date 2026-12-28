@@ -1379,4 +1379,57 @@ describe('ZenContext & useFolderStructure Integration', () => {
       expect(latestZen.folderStructure.root[0]?.id).toBe('f_gaia')
     })
   })
+
+  it('exports settings with local YYYY-MM-DD filename and defers Object URL revocation', async () => {
+    const createUrlSpy = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValue('blob:mock-export')
+    const revokeUrlSpy = vi
+      .spyOn(URL, 'revokeObjectURL')
+      .mockImplementation(() => {})
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {})
+
+    let capturedDownload = ''
+    const origAppend = document.body.appendChild.bind(document.body)
+    const appendSpy = vi
+      .spyOn(document.body, 'appendChild')
+      .mockImplementation((node) => {
+        if (node?.tagName === 'A') {
+          capturedDownload = node.download
+        }
+        return origAppend(node)
+      })
+
+    try {
+      const { getByTestId } = render(
+        <ZenProvider>
+          <Inspector />
+        </ZenProvider>
+      )
+      await waitFor(() =>
+        expect(getByTestId('loaded').textContent).toBe('true')
+      )
+
+      act(() => {
+        latestZen.exportSettings()
+      })
+
+      const now = new Date()
+      const expectedDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+      expect(capturedDownload).toBe(`tubezenify_folders_${expectedDate}.json`)
+      expect(clickSpy).toHaveBeenCalledTimes(1)
+      // Must NOT revoke synchronously right after click
+      expect(revokeUrlSpy).not.toHaveBeenCalled()
+
+      await new Promise((r) => setTimeout(r, 1100))
+      expect(revokeUrlSpy).toHaveBeenCalledWith('blob:mock-export')
+    } finally {
+      createUrlSpy.mockRestore()
+      revokeUrlSpy.mockRestore()
+      clickSpy.mockRestore()
+      appendSpy.mockRestore()
+    }
+  })
 })
