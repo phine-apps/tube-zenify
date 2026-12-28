@@ -3,7 +3,7 @@
     "message": "TubeZenify"
   },
   "extensionDescription": {
-    "message": "登録チャンネルを整理して、視聴環境を整えましょう。"
+    "message": "登録チャンネルや再生リストを整理して、視聴環境を整えましょう。"
   },
   "folderUncategorized": {
     "message": "未分類"
@@ -33,7 +33,7 @@
     "message": "インポートに失敗しました: "
   },
   "noFolders": {
-    "message": "フォルダを作成して整理を始めましょう"
+    "message": "フォルダを作成して整理を始めましょう。"
   },
   "menuReload": {
     "message": "拡張機能を再読み込み"
@@ -48,7 +48,7 @@
     "message": "接続に失敗しました"
   },
   "statusOpeningYouTube": {
-    "message": "チャンネル取得のためYouTubeを開いています..."
+    "message": "ライブラリ取得のためYouTubeを開いています..."
   },
   "statusLoginRequired": {
     "message": "YouTubeへのログインが必要です。"
@@ -128,7 +128,7 @@
     "message": "スペースを読み込んでいます..."
   },
   "syncEnabled": {
-    "message": "クラウド同期 有効"
+    "message": "クラウド同期有効"
   },
   "syncDisabled": {
     "message": "ローカル保存のみ"
@@ -140,7 +140,7 @@
     "message": "TubeZenifyについて"
   },
   "aboutDisclaimer": {
-    "message": "TubeZenifyは非公式の拡張機能であり、YouTube™ とは提携していません。"
+    "message": "TubeZenifyは非公式の拡張機能であり、YouTube™とは提携していません。"
   },
   "aboutWarranty": {
     "message": "YouTubeの仕様変更に伴い、機能が利用できなくなる可能性があります。"
@@ -271,7 +271,7 @@
     "message": "登録チャンネルの動画を検索中..."
   },
   "actionOpenExtension": {
-    "message": "TubeZenify を開く"
+    "message": "TubeZenifyを開く"
   },
   "errorFolderNameTooLong": {
     "message": "フォルダ名が長すぎます（最大200文字）。"
@@ -280,7 +280,7 @@
     "message": "検索をクリア"
   },
   "feedFilterAriaLabel": {
-    "message": "TubeZenify フォルダフィルター"
+    "message": "TubeZenifyフォルダフィルター"
   },
   "errorFileReadFailed": {
     "message": "ファイルの読み込みに失敗しました。"

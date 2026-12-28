@@ -64,7 +64,7 @@
     "description": "Status message when extension cannot connect to tab"
   },
   "statusOpeningYouTube": {
-    "message": "Opening YouTube to fetch channels...",
+    "message": "Opening YouTube to fetch your library...",
     "description": "Status message while waiting for YouTube tab"
   },
   "statusLoginRequired": {
