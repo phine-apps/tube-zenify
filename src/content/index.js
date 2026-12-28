@@ -651,7 +651,8 @@ export async function gatherAllLibraryData() {
   )
   finalPlaylists = mergePlaylists(finalPlaylists, pageContextPlaylists)
 
-  const gaiaId = Identity.extractGaiaId()
+  const gaiaId =
+    Identity.extractGaiaId() || creds?.context?.user?.onBehalfOfUser || null
   const masthead = document.querySelector('ytd-masthead')
   const hasLoginButton = Boolean(
     document.querySelector(

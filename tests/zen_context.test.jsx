@@ -1183,4 +1183,95 @@ describe('ZenContext & useFolderStructure Integration', () => {
       alertSpy.mockRestore()
     }
   })
+
+  it('preserves localId data when channels migrate but playlists GAIA read hits STORAGE_READ_ERROR', async () => {
+    localStorage.setItem('tubezenify_local_user_id', 'local_partial_err')
+
+    const readErrorStruct = { root: [], uncategorized: [] }
+    Object.defineProperty(readErrorStruct, STORAGE_READ_ERROR, {
+      value: true,
+      enumerable: false,
+    })
+
+    const localChannels = {
+      root: [
+        { id: 'f_loc_ch', type: 'folder', name: 'Local Ch', children: [] },
+      ],
+      uncategorized: [],
+    }
+    const localPlaylists = {
+      root: [
+        { id: 'f_loc_pl', type: 'folder', name: 'Local PL', children: [] },
+      ],
+      uncategorized: [],
+    }
+
+    Storage.getFolders.mockImplementation(async (uid) => {
+      if (uid === 'local_partial_err') return localChannels
+      return { root: [], uncategorized: [] }
+    })
+    Storage.getPlaylistFolders.mockImplementation(async (uid) => {
+      if (uid === 'local_partial_err') return localPlaylists
+      return readErrorStruct
+    })
+
+    const { getByTestId } = render(
+      <ZenProvider>
+        <Inspector />
+      </ZenProvider>
+    )
+
+    await waitFor(() => {
+      expect(getByTestId('loaded').textContent).toBe('true')
+    })
+
+    // Channels migrated, but playlists read failed so local data MUST NOT be cleared
+    expect(Storage.saveFolders).toHaveBeenCalledWith(
+      'GAIA_USER_1',
+      localChannels
+    )
+    expect(Storage.savePlaylistFolders).not.toHaveBeenCalled()
+    expect(Storage.clearUserData).not.toHaveBeenCalled()
+    expect(localStorage.getItem('tubezenify_local_user_id')).toBe(
+      'local_partial_err'
+    )
+  })
+
+  it('reports localized errorSyncLimitExceeded when a single imported structure exceeds sync quota', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    try {
+      const { getByTestId } = render(
+        <ZenProvider>
+          <Inspector />
+        </ZenProvider>
+      )
+
+      await waitFor(() =>
+        expect(getByTestId('loaded').textContent).toBe('true')
+      )
+
+      // Build a single valid v1 payload exceeding 100KB SYNC_LIMIT
+      const hugeRoot = Array.from({ length: 1200 }, (_, i) => ({
+        id: `f_big_${i}`,
+        type: 'folder',
+        name: `Folder_${i}_${'x'.repeat(60)}`,
+        children: [],
+      }))
+
+      act(() => {
+        latestZen.importSettings(
+          JSON.stringify({ root: hugeRoot, uncategorized: [] })
+        )
+      })
+
+      expect(alertSpy).toHaveBeenCalledWith(
+        expect.stringContaining('errorSyncLimitExceeded')
+      )
+      expect(confirmSpy).not.toHaveBeenCalled()
+    } finally {
+      confirmSpy.mockRestore()
+      alertSpy.mockRestore()
+    }
+  })
 })

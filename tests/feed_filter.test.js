@@ -1654,4 +1654,152 @@ describe('Subscriptions Feed Filter', () => {
       window.history.pushState({}, '', '/')
     }
   })
+
+  it('does not re-fetch fallback page 1 when switching folders after continuation is exhausted within TTL', async () => {
+    const { Storage } = await import('../src/utils/storage')
+
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML = `
+      <ytd-browse page-subtype="subscriptions">
+        <ytd-rich-grid-renderer><div id="contents"></div></ytd-rich-grid-renderer>
+      </ytd-browse>
+    `
+    chrome.runtime.id = 'ext-fallback-exhaust'
+    chrome.storage.local.get.mockResolvedValue({ zen_last_user_id: 'GAIA_FB' })
+
+    // Use @handle IDs (non-UC) so RSS has 0 UC channels and fallback InnerTube scan is used
+    vi.spyOn(Storage, 'getFolders').mockResolvedValue({
+      root: [
+        { id: 'f_a', type: 'folder', name: 'Alpha', children: ['@alpha'] },
+        { id: 'f_b', type: 'folder', name: 'Beta', children: ['@beta'] },
+      ],
+      uncategorized: [],
+    })
+    vi.spyOn(Storage, 'getChannels').mockResolvedValue({
+      '@alpha': { id: '@alpha', name: 'Alpha' },
+      '@beta': { id: '@beta', name: 'Beta' },
+    })
+    vi.spyOn(Storage, 'getFeedFilter').mockResolvedValue('f_a')
+    vi.spyOn(Storage, 'saveFeedFilter').mockResolvedValue()
+
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        contents: [
+          {
+            videoRenderer: {
+              videoId: 'VID_ALPHA_1',
+              title: { simpleText: 'Alpha Video' },
+              ownerText: {
+                runs: [
+                  {
+                    text: 'Alpha',
+                    navigationEndpoint: {
+                      browseEndpoint: { canonicalBaseUrl: '/@alpha' },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        ],
+      }),
+    })
+
+    const controller = createSubscriptionsFeedController({
+      fetchImpl: mockFetch,
+      getCredentials: vi.fn().mockResolvedValue({
+        apiKey: 'TEST_KEY',
+        context: { client: { clientName: 'WEB', clientVersion: '2.0' } },
+        clientVersion: '2.0',
+      }),
+    })
+
+    await controller.applyExternalFilter('f_a', 'GAIA_FB')
+    await vi.waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+    })
+
+    // Switch to Beta (0 matching videos in exhausted fallback cache, continuation === null)
+    // Must NOT re-fetch page 1 of FEsubscriptions
+    await controller.applyExternalFilter('f_b', 'GAIA_FB')
+    await new Promise((r) => setTimeout(r, 30))
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('fetches the next RSS channel batch on the first Load more click for folders with >36 channels', async () => {
+    const { Storage } = await import('../src/utils/storage')
+
+    window.history.pushState({}, '', '/feed/subscriptions')
+    document.body.innerHTML = `
+      <ytd-browse page-subtype="subscriptions">
+        <ytd-rich-grid-renderer><div id="contents"></div></ytd-rich-grid-renderer>
+      </ytd-browse>
+    `
+    chrome.runtime.id = 'ext-rss-batch'
+    chrome.storage.local.get.mockResolvedValue({
+      zen_last_user_id: 'GAIA_BATCH',
+    })
+
+    const channelIds = Array.from({ length: 40 }, (_, i) => `UC_BATCH_${i}`)
+    const channelsMap = Object.fromEntries(
+      channelIds.map((id) => [id, { id, name: id }])
+    )
+
+    vi.spyOn(Storage, 'getFolders').mockResolvedValue({
+      root: [
+        { id: 'f_big', type: 'folder', name: 'Big', children: channelIds },
+      ],
+      uncategorized: [],
+    })
+    vi.spyOn(Storage, 'getChannels').mockResolvedValue(channelsMap)
+    vi.spyOn(Storage, 'getFeedFilter').mockResolvedValue('f_big')
+
+    const fetchedIds = []
+    const mockFetch = vi.fn().mockImplementation(async (url) => {
+      const m = url.match(/channel_id=(UC_BATCH_\d+)/)
+      const cid = m ? m[1] : 'UC_UNKNOWN'
+      fetchedIds.push(cid)
+      const idx = Number(cid.replace('UC_BATCH_', ''))
+      // Give each channel 2 videos (36 * 2 = 72 videos initially, so > 24 display limit)
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+        <feed xmlns:yt="urn:yt">
+          <entry>
+            <yt:videoId>V_${idx}_1</yt:videoId>
+            <yt:channelId>${cid}</yt:channelId>
+            <title>Video ${idx} A</title>
+            <published>2026-12-20T10:00:00+00:00</published>
+          </entry>
+          <entry>
+            <yt:videoId>V_${idx}_2</yt:videoId>
+            <yt:channelId>${cid}</yt:channelId>
+            <title>Video ${idx} B</title>
+            <published>2026-12-19T10:00:00+00:00</published>
+          </entry>
+        </feed>`
+      return { ok: true, text: async () => xml }
+    })
+
+    const controller = createSubscriptionsFeedController({
+      fetchImpl: mockFetch,
+    })
+    await controller.applyExternalFilter('f_big', 'GAIA_BATCH')
+
+    // Initial load fetches only the first batch of 36 channels
+    await vi.waitFor(() => {
+      expect(fetchedIds).toHaveLength(36)
+      expect(document.querySelector('.tz-footer-load-btn')).toBeTruthy()
+    })
+    expect(fetchedIds).not.toContain('UC_BATCH_39')
+
+    // Clicking "Load more" once must immediately fetch remaining channels #37..#40
+    const loadMoreBtn = document.querySelector('.tz-footer-load-btn')
+    loadMoreBtn.click()
+
+    await vi.waitFor(() => {
+      expect(fetchedIds).toHaveLength(40)
+    })
+    expect(fetchedIds).toContain('UC_BATCH_36')
+    expect(fetchedIds).toContain('UC_BATCH_39')
+  })
 })

@@ -43,10 +43,6 @@ const FolderTree = () => {
   }))
 
   const isBatchMode = batchState.tab === activeTab && batchState.enabled
-  const selectedBatchIds = useMemo(
-    () => (batchState.tab === activeTab ? batchState.selectedIds : new Set()),
-    [batchState.tab, batchState.selectedIds, activeTab]
-  )
   const effectiveTargetFolderId = useMemo(() => {
     if (availableFolders.length === 0) return ''
     if (
@@ -85,6 +81,23 @@ const FolderTree = () => {
         ),
     [folderStructure.uncategorized, items]
   )
+
+  const selectedBatchIds = useMemo(() => {
+    if (batchState.tab !== activeTab || batchState.selectedIds.size === 0) {
+      return new Set()
+    }
+    const visibleSet = new Set(visibleUncategorizedIds)
+    const filtered = new Set()
+    batchState.selectedIds.forEach((id) => {
+      if (visibleSet.has(id)) filtered.add(id)
+    })
+    return filtered
+  }, [
+    batchState.tab,
+    batchState.selectedIds,
+    activeTab,
+    visibleUncategorizedIds,
+  ])
 
   const toggleSelectBatchItem = (id) => {
     setBatchState((prev) => {

@@ -305,13 +305,18 @@ export const ZenProvider = ({ children }) => {
             ])
             if (cancelled) return
 
+            const gaiaChannelsReadError = isStorageReadError(existingGaiaData)
+            const gaiaPlaylistsReadError = isStorageReadError(
+              existingGaiaPlaylists
+            )
+
             const hasLocalChannels =
               !isStorageReadError(localData) &&
               localData &&
               (localData.root?.length > 0 ||
                 localData.uncategorized?.length > 0)
             const hasGaiaChannels =
-              isStorageReadError(existingGaiaData) ||
+              gaiaChannelsReadError ||
               (existingGaiaData &&
                 (existingGaiaData.root?.length > 0 ||
                   existingGaiaData.uncategorized?.length > 0))
@@ -322,7 +327,7 @@ export const ZenProvider = ({ children }) => {
               (localPlaylistData.root?.length > 0 ||
                 localPlaylistData.uncategorized?.length > 0)
             const hasGaiaPlaylists =
-              isStorageReadError(existingGaiaPlaylists) ||
+              gaiaPlaylistsReadError ||
               (existingGaiaPlaylists &&
                 (existingGaiaPlaylists.root?.length > 0 ||
                   existingGaiaPlaylists.uncategorized?.length > 0))
@@ -330,6 +335,9 @@ export const ZenProvider = ({ children }) => {
             const shouldMigrateChannels = hasLocalChannels && !hasGaiaChannels
             const shouldMigratePlaylists =
               hasLocalPlaylists && !hasGaiaPlaylists
+            const hasPendingBlockedMigration =
+              (hasLocalChannels && gaiaChannelsReadError) ||
+              (hasLocalPlaylists && gaiaPlaylistsReadError)
 
             if (shouldMigrateChannels || shouldMigratePlaylists) {
               setIsMigrating(true)
@@ -344,15 +352,17 @@ export const ZenProvider = ({ children }) => {
                   await Storage.savePlaylists(userId, localPlaylists)
                 }
                 if (cancelled) return
-                try {
-                  await Storage.clearUserData(localId)
-                } catch (cleanupErr) {
-                  console.warn(
-                    'Failed to clear migrated local user data',
-                    cleanupErr
-                  )
+                if (!hasPendingBlockedMigration) {
+                  try {
+                    await Storage.clearUserData(localId)
+                  } catch (cleanupErr) {
+                    console.warn(
+                      'Failed to clear migrated local user data',
+                      cleanupErr
+                    )
+                  }
+                  localStorage.removeItem('tubezenify_local_user_id')
                 }
-                localStorage.removeItem('tubezenify_local_user_id')
               } finally {
                 if (!cancelled) setIsMigrating(false)
               }
@@ -994,7 +1004,8 @@ export const ZenProvider = ({ children }) => {
           Object.prototype.hasOwnProperty.call(parsed, 'playlists') &&
           parsed.playlists !== undefined
         const isLocalOnly = Boolean(userIdRef.current?.startsWith('local_'))
-        const validationOptions = { skipSyncLimit: isLocalOnly }
+        // Defer sync-limit enforcement to the localized combined-size check below
+        const validationOptions = { skipSyncLimit: true }
 
         if (hasV2Channels || hasV2Playlists) {
           let nextChannelsStruct = null
