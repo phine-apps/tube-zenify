@@ -513,9 +513,11 @@ export const ZenProvider = ({ children }) => {
     const serialized = JSON.stringify(channelStructure)
     if (serialized === lastSavedChannelsJsonRef.current) return
 
+    let cancelled = false
     const save = async () => {
       try {
         const result = await Storage.saveFolders(userId, channelStructure)
+        if (cancelled) return
         lastSavedChannelsJsonRef.current = serialized
         const totalSize =
           typeof result?.totalSize === 'number'
@@ -524,6 +526,7 @@ export const ZenProvider = ({ children }) => {
         lastSizesRef.current.ch = result?.size || 0
         updateStorageWarningFromTotal(totalSize)
       } catch (e) {
+        if (cancelled) return
         console.error('Failed to save folders', e)
         setStorageWarning({
           error: true,
@@ -533,7 +536,10 @@ export const ZenProvider = ({ children }) => {
     }
 
     const timer = setTimeout(save, 500)
-    return () => clearTimeout(timer)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
   }, [
     channelStructure,
     userId,
@@ -549,12 +555,14 @@ export const ZenProvider = ({ children }) => {
     const serialized = JSON.stringify(playlistStructure)
     if (serialized === lastSavedPlaylistsJsonRef.current) return
 
+    let cancelled = false
     const save = async () => {
       try {
         const result = await Storage.savePlaylistFolders(
           userId,
           playlistStructure
         )
+        if (cancelled) return
         lastSavedPlaylistsJsonRef.current = serialized
         const totalSize =
           typeof result?.totalSize === 'number'
@@ -563,6 +571,7 @@ export const ZenProvider = ({ children }) => {
         lastSizesRef.current.pl = result?.size || 0
         updateStorageWarningFromTotal(totalSize)
       } catch (e) {
+        if (cancelled) return
         console.error('Failed to save playlist folders', e)
         setStorageWarning({
           error: true,
@@ -572,7 +581,10 @@ export const ZenProvider = ({ children }) => {
     }
 
     const timer = setTimeout(save, 500)
-    return () => clearTimeout(timer)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
   }, [
     playlistStructure,
     userId,
@@ -638,13 +650,11 @@ export const ZenProvider = ({ children }) => {
       }
 
       const isStaleCacheForOtherAccount = (source, gaiaId) => {
+        if (source !== 'internal_cache') return false
         const current = userIdRef.current
+        if (!current) return true
         return (
-          source === 'internal_cache' &&
-          Boolean(gaiaId) &&
-          Boolean(current) &&
-          !current.startsWith('local_') &&
-          current !== gaiaId
+          Boolean(gaiaId) && !current.startsWith('local_') && current !== gaiaId
         )
       }
 

@@ -46,6 +46,43 @@ export function extractBalancedJsonObject(text) {
   return null
 }
 
+/**
+ * Extracts a GAIA ID from YouTube script or HTML text via INNERTUBE_CONTEXT
+ * (user.onBehalfOfUser) or DATASYNC_ID.
+ * @param {string} text
+ * @returns {string|null}
+ */
+export function extractGaiaIdFromText(text) {
+  if (!text || typeof text !== 'string') return null
+
+  const startKey = '"INNERTUBE_CONTEXT":'
+  if (text.includes(startKey)) {
+    let searchFrom = 0
+    while (searchFrom < text.length) {
+      const startIdx = text.indexOf(startKey, searchFrom)
+      if (startIdx === -1) break
+      const valueStart = startIdx + startKey.length
+      const afterKey = text.substring(valueStart).trim()
+      const context = extractBalancedJsonObject(afterKey)
+      const onBehalf = context?.user?.onBehalfOfUser
+      if (typeof onBehalf === 'string' && onBehalf.trim()) {
+        return onBehalf.trim()
+      }
+      searchFrom = valueStart
+    }
+  }
+
+  if (text.includes('DATASYNC_ID')) {
+    const dsMatch = text.match(/"DATASYNC_ID":"([^"]+)"/)
+    if (dsMatch) {
+      const trimmed = dsMatch[1].split('||')[0].trim()
+      if (trimmed) return trimmed
+    }
+  }
+
+  return null
+}
+
 export const Identity = {
   /**
    * Extract GAIA ID from YouTube DOM (ytcfg)

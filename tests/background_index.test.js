@@ -410,4 +410,97 @@ describe('Background Service Worker (src/background/index.js)', () => {
       }),
     })
   })
+
+  it('drops cached fetch results when HTML response GAIA ID mismatches cached creds.gaiaId', async () => {
+    chrome.storage.local.get.mockImplementation((_keys, cb) =>
+      cb({
+        yt_credentials: {
+          apiKey: 'TEST_KEY',
+          context: { client: { clientName: 'WEB' } },
+          clientVersion: '2.0',
+          gaiaId: 'GAIA_OLD_A',
+        },
+      })
+    )
+    // Keep tab scrape pending so cached fetch settles first
+    chrome.tabs.query.mockImplementation((_q, cb) =>
+      cb([{ id: 50, active: true, url: 'https://www.youtube.com/' }])
+    )
+    chrome.tabs.sendMessage.mockImplementation(() => {})
+
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/feed/channels')) {
+        return {
+          ok: true,
+          text: async () =>
+            '<script>ytcfg.set({"INNERTUBE_CONTEXT":{"user":{"onBehalfOfUser":"GAIA_NEW_B"}}}); var ytInitialData = {"contents":{"gridChannelRenderer":{"channelId":"UC_ACC_B","title":{"simpleText":"Account B Channel"}}}};</script>',
+        }
+      }
+      if (String(url).includes('/feed/playlists')) {
+        return {
+          ok: true,
+          text: async () =>
+            '<script>ytcfg.set({"DATASYNC_ID":"GAIA_NEW_B||"}); var ytInitialData = {"contents":{"gridPlaylistRenderer":{"playlistId":"PL_ACC_B","title":{"simpleText":"Account B Playlist"}}}};</script>',
+        }
+      }
+      return { ok: false, json: async () => ({}) }
+    })
+
+    onMessageHandler({ action: 'START_SCRAPE' }, {}, vi.fn())
+    await new Promise((r) => setTimeout(r, 40))
+
+    const channelUpdates = chrome.runtime.sendMessage.mock.calls.filter(
+      ([msg]) => msg?.action === 'CHANNELS_UPDATED'
+    )
+    const playlistUpdates = chrome.runtime.sendMessage.mock.calls.filter(
+      ([msg]) => msg?.action === 'PLAYLISTS_UPDATED'
+    )
+    expect(channelUpdates).toHaveLength(0)
+    expect(playlistUpdates).toHaveLength(0)
+  })
+
+  it('includes isComplete: true in cached PLAYLISTS_UPDATED when fetch is authoritative', async () => {
+    chrome.storage.local.get.mockImplementation((_keys, cb) =>
+      cb({
+        yt_credentials: {
+          apiKey: 'TEST_KEY',
+          context: { client: { clientName: 'WEB' } },
+          clientVersion: '2.0',
+          gaiaId: 'GAIA_1',
+        },
+      })
+    )
+    chrome.tabs.query.mockImplementation((_q, cb) =>
+      cb([{ id: 51, active: true, url: 'https://www.youtube.com/' }])
+    )
+    chrome.tabs.sendMessage.mockImplementation(() => {})
+
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/feed/playlists')) {
+        return {
+          ok: true,
+          text: async () =>
+            '<script>ytcfg.set({"DATASYNC_ID":"GAIA_1||"}); var ytInitialData = {"contents":{"gridPlaylistRenderer":{"playlistId":"PL_1","title":{"simpleText":"My List"}}}};</script>',
+        }
+      }
+      return {
+        ok: true,
+        text: async () => '',
+        json: async () => ({}),
+      }
+    })
+
+    onMessageHandler({ action: 'START_SCRAPE' }, {}, vi.fn())
+
+    await vi.waitFor(() => {
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'PLAYLISTS_UPDATED',
+          isComplete: true,
+          gaiaId: 'GAIA_1',
+          source: 'internal_cache',
+        })
+      )
+    })
+  })
 })
