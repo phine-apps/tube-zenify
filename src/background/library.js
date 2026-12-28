@@ -681,24 +681,28 @@ export async function fetchPlaylistsPipeline({
     const sanitizedContext = context ? buildSanitizedContext(context) : null
     const safeKey = sanitizeApiKey(apiKey)
 
-    // Step 1: Load /feed/playlists HTML
-    const feedUrl =
-      sessionIndex !== undefined &&
-      sessionIndex !== null &&
-      String(sessionIndex) !== '' &&
-      String(sessionIndex) !== '0'
-        ? `https://www.youtube.com/feed/playlists?authuser=${encodeURIComponent(String(sessionIndex))}`
-        : 'https://www.youtube.com/feed/playlists'
-    const response = await fetch(feedUrl, { credentials: 'include' })
-    if (response.ok) {
-      const text = await response.text()
-      const data = parseYtInitialData(text)
+    // Step 1: Load /feed/playlists HTML (skip for Brand Accounts when InnerTube is available,
+    // because plain HTML GET cannot carry X-Goog-PageId)
+    const isBrandAccount = Boolean(delegatedSessionId)
+    if (!isBrandAccount || !safeKey || !sanitizedContext) {
+      const feedUrl =
+        sessionIndex !== undefined &&
+        sessionIndex !== null &&
+        String(sessionIndex) !== '' &&
+        String(sessionIndex) !== '0'
+          ? `https://www.youtube.com/feed/playlists?authuser=${encodeURIComponent(String(sessionIndex))}`
+          : 'https://www.youtube.com/feed/playlists'
+      const response = await fetch(feedUrl, { credentials: 'include' })
+      if (response.ok) {
+        const text = await response.text()
+        const data = parseYtInitialData(text)
 
-      if (data) {
-        authoritative = true
-        const result = findPlaylistsAndContinuation(data)
-        Object.assign(allPlaylists, result.playlists)
-        continuationToken = result.continuation
+        if (data) {
+          authoritative = true
+          const result = findPlaylistsAndContinuation(data)
+          Object.assign(allPlaylists, result.playlists)
+          continuationToken = result.continuation
+        }
       }
     }
 

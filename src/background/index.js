@@ -86,26 +86,59 @@ async function fetchChannelsFromFeed(
     const authHeaders = await buildYouTubeAuthHeaders(sapisid, accountMeta)
     const sanitizedContext = context ? buildSanitizedContext(context) : context
 
-    // Step 1: Initial Page Load (respect multi-account sessionIndex)
-    const sessionIndex = accountMeta?.sessionIndex
-    const feedUrl =
-      sessionIndex !== undefined &&
-      sessionIndex !== null &&
-      String(sessionIndex) !== '' &&
-      String(sessionIndex) !== '0'
-        ? `https://www.youtube.com/feed/channels?authuser=${encodeURIComponent(String(sessionIndex))}`
-        : 'https://www.youtube.com/feed/channels'
-    const response = await fetch(feedUrl, {
-      credentials: 'include',
-    })
-    if (response.ok) {
-      const text = await response.text()
-      const data = parseYtInitialData(text)
-
-      if (data) {
-        const result = findChannelsAndContinuation(data)
+    // Step 1: Initial Page Load
+    // For Brand Accounts (delegatedSessionId set), prefer InnerTube FEchannels with X-Goog-PageId
+    // because plain HTML /feed/channels cannot carry X-Goog-PageId and may return the primary account.
+    const isBrandAccount = Boolean(accountMeta?.delegatedSessionId)
+    let loadedViaBrandApi = false
+    if (isBrandAccount && safeKey && sanitizedContext) {
+      const brandRes = await fetch(
+        `https://www.youtube.com/youtubei/v1/browse?key=${encodeURIComponent(safeKey)}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Youtube-Client-Name': '1',
+            'X-Youtube-Client-Version': clientVersion || '2.20240315.01.00',
+            ...authHeaders,
+          },
+          body: JSON.stringify({
+            context: sanitizedContext,
+            browseId: 'FEchannels',
+          }),
+          credentials: 'include',
+        }
+      )
+      if (brandRes.ok) {
+        const brandData = await brandRes.json()
+        const result = findChannelsAndContinuation(brandData)
         Object.assign(allChannels, result.channels)
         continuationToken = result.continuation
+        loadedViaBrandApi = true
+      }
+    }
+
+    if (!loadedViaBrandApi) {
+      const sessionIndex = accountMeta?.sessionIndex
+      const feedUrl =
+        sessionIndex !== undefined &&
+        sessionIndex !== null &&
+        String(sessionIndex) !== '' &&
+        String(sessionIndex) !== '0'
+          ? `https://www.youtube.com/feed/channels?authuser=${encodeURIComponent(String(sessionIndex))}`
+          : 'https://www.youtube.com/feed/channels'
+      const response = await fetch(feedUrl, {
+        credentials: 'include',
+      })
+      if (response.ok) {
+        const text = await response.text()
+        const data = parseYtInitialData(text)
+
+        if (data) {
+          const result = findChannelsAndContinuation(data)
+          Object.assign(allChannels, result.channels)
+          continuationToken = result.continuation
+        }
       }
     }
 

@@ -330,19 +330,35 @@ async function collectAreaKeysToRemove(
   legacyKeyName
 ) {
   const metaKey = getScopedKey(userId, metaKeyName)
+  const chunkPrefix = getScopedKey(userId, `${v2KeyName}_`)
   const metaResult = await storageArea.get(metaKey)
-  const meta = metaResult[metaKey]
+  const meta = metaResult?.[metaKey]
 
-  const keys = [metaKey]
+  const keys = new Set([metaKey])
   if (legacyKeyName) {
-    keys.push(getScopedKey(userId, legacyKeyName))
+    keys.add(getScopedKey(userId, legacyKeyName))
   }
   if (meta && isValidChunkCount(meta.chunks)) {
     for (let i = 0; i < meta.chunks; i++) {
-      keys.push(getScopedKey(userId, `${v2KeyName}_${i}`))
+      keys.add(`${chunkPrefix}${i}`)
     }
   }
-  return keys
+
+  // Also sweep any orphan shard keys when metadata is missing or corrupted
+  try {
+    const allArea = await storageArea.get(null)
+    if (allArea && typeof allArea === 'object') {
+      for (const key of Object.keys(allArea)) {
+        if (key.startsWith(chunkPrefix)) {
+          keys.add(key)
+        }
+      }
+    }
+  } catch (_e) {
+    // Ignore if storageArea.get(null) is unavailable
+  }
+
+  return Array.from(keys)
 }
 
 export const Storage = {

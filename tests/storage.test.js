@@ -425,4 +425,29 @@ describe('Storage Utils', () => {
       ])
     )
   })
+
+  it('sweeps orphan shard keys in clearUserData even when metadata is missing', async () => {
+    const orphan0 = `${userId}_${STORAGE_KEYS.FOLDERS_V2}_0`
+    const orphan1 = `${userId}_${STORAGE_KEYS.FOLDERS_V2}_1`
+    const otherUserShard = `other_user_${STORAGE_KEYS.FOLDERS_V2}_0`
+
+    chrome.storage.sync.get.mockImplementation(async (keys) => {
+      if (keys === null) {
+        return {
+          [orphan0]: '{"root":',
+          [orphan1]: '[]}',
+          [otherUserShard]: '{"root":[]}',
+        }
+      }
+      return {}
+    })
+
+    await Storage.clearUserData(userId)
+
+    expect(chrome.storage.sync.remove).toHaveBeenCalledWith(
+      expect.arrayContaining([orphan0, orphan1])
+    )
+    const removedKeys = chrome.storage.sync.remove.mock.calls[0][0]
+    expect(removedKeys).not.toContain(otherUserShard)
+  })
 })

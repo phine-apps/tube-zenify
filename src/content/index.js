@@ -697,13 +697,24 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
   }
 
   if (request.action === 'GET_GAIA_ID') {
-    try {
-      const gaiaId = Identity.extractGaiaId()
-      sendResponse({ gaiaId })
-    } catch (e) {
-      console.error('TubeZenify: Failed to get GAIA ID', e)
-      sendResponse({ gaiaId: null })
-    }
+    ;(async () => {
+      try {
+        let gaiaId = Identity.extractGaiaId()
+        if (!gaiaId) {
+          const ytcfg = await requestFromPageContext(
+            'TUBE_ZENIFY_REQUEST_YTCFG',
+            'TUBE_ZENIFY_RESPONSE_YTCFG',
+            {},
+            350
+          )
+          gaiaId = ytcfg?.context?.user?.onBehalfOfUser || null
+        }
+        sendResponse({ gaiaId })
+      } catch (e) {
+        console.error('TubeZenify: Failed to get GAIA ID', e)
+        sendResponse({ gaiaId: null })
+      }
+    })()
     return true
   }
 

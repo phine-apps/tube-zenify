@@ -555,4 +555,37 @@ describe('Content Script Scraper', () => {
       }
     })
   })
+
+  describe('GET_GAIA_ID message handler fallback', () => {
+    it('falls back to MAIN-world ytcfg onBehalfOfUser when script tags lack GAIA ID', async () => {
+      document.body.innerHTML = ''
+      const listener = chrome.runtime.onMessage.addListener.mock.calls[0]?.[0]
+      expect(listener).toBeTypeOf('function')
+
+      const onRequest = () => {
+        window.dispatchEvent(
+          new CustomEvent('TUBE_ZENIFY_RESPONSE_YTCFG', {
+            detail: {
+              context: { user: { onBehalfOfUser: 'GAIA_FROM_MAIN_WORLD' } },
+            },
+          })
+        )
+      }
+      window.addEventListener('TUBE_ZENIFY_REQUEST_YTCFG', onRequest)
+
+      try {
+        const sendResponse = vi.fn()
+        const isAsync = listener({ action: 'GET_GAIA_ID' }, {}, sendResponse)
+        expect(isAsync).toBe(true)
+
+        await vi.waitFor(() => {
+          expect(sendResponse).toHaveBeenCalledWith({
+            gaiaId: 'GAIA_FROM_MAIN_WORLD',
+          })
+        })
+      } finally {
+        window.removeEventListener('TUBE_ZENIFY_REQUEST_YTCFG', onRequest)
+      }
+    })
+  })
 })
